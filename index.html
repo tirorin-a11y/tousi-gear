@@ -369,6 +369,7 @@
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="tradeBtnTop" style="display:none;" onclick="openModal('tradeModal')">➕取引</button>
+      <button class="icon-btn" id="privacyBtn" onclick="togglePrivacyMode()">🙈</button>
       <button class="icon-btn" onclick="runFullRefresh()">🔄更新</button>
       <button class="icon-btn" onclick="openSettingsModal()">⚙️</button>
     </div>
@@ -386,8 +387,11 @@
 
     <!-- ==================== 1. ホーム ==================== -->
     <section id="tab-home" class="tab-view active">
-      <div class="card hero">
-        <div class="hero-label">総現在評価額（保有ポートフォリオ）</div>
+      <div class="card hero" onclick="togglePrivacyMode()" style="cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div class="hero-label">総現在評価額（保有ポートフォリオ）</div>
+          <span id="heroMaskHint" style="font-size:10px;background:rgba(255,255,255,0.18);padding:2px 8px;border-radius:999px;font-weight:700;">🙈 隠す中（タップで表示）</span>
+        </div>
         <div class="hero-val" id="kpiMarket">¥0</div>
         <div class="hero-grid">
           <div class="hero-box">
@@ -697,6 +701,7 @@
     const STATE = {
       cfg: { url: '', token: '', showTrade: false },
       data: null,
+      hideAmounts: true, // ★起動時は常に金額・損益を隠す
       holdFilter: 'active',
       analysisSort: 'signal',
       rankMode: 'unrealized',
@@ -734,7 +739,30 @@
 
     function applyUiPrefs() {
       document.getElementById('tradeBtnTop').style.display = STATE.cfg.showTrade ? 'inline-block' : 'none';
+      updatePrivacyUi();
     }
+
+    function updatePrivacyUi() {
+      const btn = document.getElementById('privacyBtn');
+      const hint = document.getElementById('heroMaskHint');
+      if (btn) btn.textContent = STATE.hideAmounts ? '🙈' : '👁️';
+      if (hint) hint.textContent = STATE.hideAmounts ? '🙈 隠す中（タップで表示）' : '👁️ 表示中（タップで隠す）';
+    }
+
+    function togglePrivacyMode() {
+      STATE.hideAmounts = !STATE.hideAmounts;
+      updatePrivacyUi();
+      renderAll();
+    }
+
+    // 画面を閉じる・別アプリへ切り替えたら自動で再びマスクする
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && !STATE.hideAmounts) {
+        STATE.hideAmounts = true;
+        updatePrivacyUi();
+        renderAll();
+      }
+    });
 
     function showLoader(msg) {
       document.getElementById('loaderText').textContent = msg || '処理中...';
@@ -967,16 +995,21 @@
 
     /* ---------- 描画ヘルパー ---------- */
     function fmtYen(n, signed) {
+      if (STATE.hideAmounts) return '¥•••••';
       const num = Math.round(Number(n) || 0);
       const abs = Math.abs(num).toLocaleString('ja-JP');
       if (signed) return (num > 0 ? '+¥' : (num < 0 ? '-¥' : '¥')) + abs;
       return (num < 0 ? '-¥' : '¥') + abs;
     }
     function fmtPct(r) {
+      if (STATE.hideAmounts) return '•••%';
       if (r === null || r === undefined || isNaN(r)) return '-';
       return (Number(r) > 0 ? '+' : '') + (Number(r) * 100).toFixed(2) + '%';
     }
-    function signCls(n) { return Number(n) > 0 ? 'pos' : (Number(n) < 0 ? 'neg' : ''); }
+    function signCls(n) {
+      if (STATE.hideAmounts) return '';
+      return Number(n) > 0 ? 'pos' : (Number(n) < 0 ? 'neg' : '');
+    }
     function esc(s) {
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
