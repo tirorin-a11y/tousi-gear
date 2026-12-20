@@ -308,6 +308,16 @@
     }
     .empty { text-align: center; padding: 22px 12px; color: var(--muted); font-size: 13px; }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* パスワードマネージャー誤爆防止の伏せ字スタイル */
+    .secret-mask { -webkit-text-security: disc; }
+    .token-row { display: flex; gap: 6px; align-items: center; }
+    .token-row input { flex: 1; }
+    .eye-btn {
+      padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+      background: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    input::placeholder { color: #94a3b8; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -506,10 +516,35 @@
       </div>
 
       <label class="fl">GAS ウェブアプリ デプロイURL</label>
-      <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/....../exec">
+      <input
+        type="text"
+        id="cfgGasUrl"
+        name="tg_endpoint_url"
+        inputmode="url"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        data-lpignore="true"
+        placeholder="ここにGASのデプロイURL（/exec）を貼り付け"
+      >
 
       <label class="fl">合言葉（APIトークン）</label>
-      <input type="password" id="cfgToken" placeholder="WebAppApi.gs に設定した合言葉">
+      <div class="token-row">
+        <input
+          type="text"
+          id="cfgToken"
+          name="tg_secret_phrase"
+          class="secret-mask"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          data-lpignore="true"
+          placeholder="シートのメニューで登録した合言葉を入力"
+        >
+        <button type="button" class="eye-btn" id="toggleTokenBtn" onclick="toggleTokenMask()">表示</button>
+      </div>
 
       <label class="check-row" style="margin-top:14px;">
         <input type="checkbox" id="cfgShowTrade">
@@ -677,6 +712,13 @@
       document.getElementById('cfgToken').value = STATE.cfg.token || '';
       document.getElementById('cfgShowTrade').checked = !!STATE.cfg.showTrade;
       openModal('settingsModal');
+    }
+
+    function toggleTokenMask() {
+      const inp = document.getElementById('cfgToken');
+      const btn = document.getElementById('toggleTokenBtn');
+      const masked = inp.classList.toggle('secret-mask');
+      btn.textContent = masked ? '表示' : '隠す';
     }
 
     async function saveSettingsAndConnect() {
