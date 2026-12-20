@@ -1,0 +1,16 @@
+{
+  "name": "投資ギア Mobile",
+  "short_name": "投資ギア",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f2544",
+  "theme_color": "#0f2544",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
