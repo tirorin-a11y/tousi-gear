@@ -318,6 +318,42 @@
       background: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
     input::placeholder { color: #94a3b8; font-size: 13px; }
+
+    /* 期間フィルタ＆反省ダッシュボード用 */
+    .period-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; }
+    .period-btn {
+      flex: 0 0 auto; padding: 6px 11px; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .period-btn.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .custom-date-row {
+      display: none; grid-template-columns: 1fr auto 1fr; gap: 6px;
+      align-items: center; margin-bottom: 10px;
+    }
+    .custom-date-row.show { display: grid; }
+    .custom-date-row input { padding: 7px 8px; font-size: 13px; }
+
+    .kpi-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .kpi-mini { background: #f8fafc; border-radius: 9px; padding: 7px 8px; border: 1px solid #edf2f7; }
+    .kpi-mini .k { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .kpi-mini .v { font-size: 13px; font-weight: 900; margin-top: 2px; }
+    .kpi-mini .s { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+    .diag-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: #f8fafc; border-left: 4px solid var(--blue);
+      font-size: 12px; line-height: 1.55; color: #1e293b;
+    }
+    .diag-box.warn { background: #fff7ed; border-left-color: #ea580c; }
+    .diag-box.good { background: #f0fdf4; border-left-color: #16a34a; }
+
+    .hl-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 12px;
+    }
+    .hl-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .scroll-chart-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   </style>
 </head>
 <body>
@@ -383,16 +419,64 @@
       <div id="holdingsList"></div>
     </section>
 
-    <!-- ==================== 3. グラフ（新設） ==================== -->
+    <!-- ==================== 3. グラフ＆トレード反省 ==================== -->
     <section id="tab-charts" class="tab-view">
-      <div class="sec-title">
-        <span>📈 評価額 vs 取得元本 推移</span>
-        <small id="chartRangeLabel"></small>
-      </div>
-      <div class="card" style="padding:12px;">
-        <div id="dualLineChart" style="width:100%;height:155px;"></div>
+      <!-- 共通 期間セレクター -->
+      <div class="card" style="padding:10px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:800;color:var(--navy);">📅 集計期間（下の推移・反省グラフに連動）</span>
+          <small id="chartRangeLabel" style="font-size:11px;color:var(--muted);"></small>
+        </div>
+        <div class="period-bar" id="periodBar">
+          <button class="period-btn" data-p="1m" onclick="setChartPeriod('1m')">1ヶ月</button>
+          <button class="period-btn" data-p="3m" onclick="setChartPeriod('3m')">3ヶ月</button>
+          <button class="period-btn" data-p="6m" onclick="setChartPeriod('6m')">6ヶ月</button>
+          <button class="period-btn" data-p="1y" onclick="setChartPeriod('1y')">1年</button>
+          <button class="period-btn" data-p="ytd" onclick="setChartPeriod('ytd')">今年</button>
+          <button class="period-btn active" data-p="all" onclick="setChartPeriod('all')">全期間</button>
+          <button class="period-btn" data-p="custom" onclick="setChartPeriod('custom')">期間指定</button>
+        </div>
+        <div class="custom-date-row" id="customDateRow">
+          <input type="date" id="chartStartDate" onchange="onCustomDateChange()">
+          <span style="font-weight:800;color:var(--muted);">〜</span>
+          <input type="date" id="chartEndDate" onchange="onCustomDateChange()">
+        </div>
       </div>
 
+      <!-- ① 最上部チャート：累計確定損益 ⇄ 評価額vs元本 -->
+      <div class="sec-title">
+        <span id="topChartTitle">📈 累計確定損益の推移</span>
+        <div>
+          <button class="pill active" id="topModePnl" style="padding:4px 9px;font-size:11px;" onclick="setTopChartMode('pnl')">確定損益</button>
+          <button class="pill" id="topModeAsset" style="padding:4px 9px;font-size:11px;" onclick="setTopChartMode('asset')">評価額vs元本</button>
+        </div>
+      </div>
+      <div class="card" style="padding:12px;">
+        <div id="topTrendChart" style="width:100%;"></div>
+        <div class="kpi-mini-grid" id="topTrendStats"></div>
+      </div>
+
+      <!-- ② 月別 利確 vs 損切りバーグラフ -->
+      <div class="sec-title">
+        <span>📊 月別 利確 vs 損切り</span>
+        <small>緑=利確 / 赤=損切り / ●=月間純損益</small>
+      </div>
+      <div class="card" style="padding:12px;">
+        <div id="monthlyPnlChart"></div>
+      </div>
+
+      <!-- ③ トレード反省ダッシュボード -->
+      <div class="sec-title">
+        <span>🧠 トレード反省ダッシュボード</span>
+        <small id="reviewCountLabel"></small>
+      </div>
+      <div class="card" id="tradeReviewBox"></div>
+
+      <!-- ④ ベスト利確 / ワースト損切り TOP3 -->
+      <div class="sec-title"><span>🏆 ベスト利確 ＆ 🩸 ワースト損切り（TOP3）</span></div>
+      <div class="card" id="bestWorstBox"></div>
+
+      <!-- ⑤ ポートフォリオ構成比（既存） -->
       <div class="sec-title">
         <span>🍩 銘柄別ポートフォリオ構成比</span>
         <small>現在評価額ベース</small>
@@ -401,8 +485,9 @@
         <div id="donutChartBox"></div>
       </div>
 
+      <!-- ⑥ 銘柄別 損益ランキング（既存） -->
       <div class="sec-title">
-        <span>🏆 銘柄別 損益ランキング</span>
+        <span>🏅 銘柄別 損益ランキング</span>
         <div>
           <button class="pill active" id="rankUnreal" style="padding:4px 10px;font-size:11px;" onclick="setRankMode('unrealized')">含み損益</button>
           <button class="pill" id="rankTotal" style="padding:4px 10px;font-size:11px;" onclick="setRankMode('total')">トータル</button>
@@ -410,6 +495,7 @@
       </div>
       <div class="card" id="profitRankBox"></div>
 
+      <!-- ⑦ 口座区分バランス（既存） -->
       <div class="sec-title"><span>🏦 口座区分バランス</span></div>
       <div class="card" id="accountStackBox"></div>
     </section>
@@ -611,6 +697,10 @@
       holdFilter: 'active',
       analysisSort: 'signal',
       rankMode: 'unrealized',
+      chartPeriod: 'all',
+      chartCustomStart: '',
+      chartCustomEnd: '',
+      topChartMode: 'auto',
       watchQueue: []
     };
 
@@ -994,56 +1084,368 @@
         : '<div class="card empty">該当する保有銘柄がありません。</div>';
     }
 
-    /* ---------- 📊 グラフタブ（4種のSVGチャート） ---------- */
+    /* ---------- 📊 グラフ＆トレード反省タブ ---------- */
+    function setChartPeriod(p) {
+      STATE.chartPeriod = p;
+      document.querySelectorAll('#periodBar .period-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.p === p);
+      });
+      document.getElementById('customDateRow').classList.toggle('show', p === 'custom');
+      renderChartsTab();
+    }
+
+    function onCustomDateChange() {
+      STATE.chartCustomStart = document.getElementById('chartStartDate').value || '';
+      STATE.chartCustomEnd = document.getElementById('chartEndDate').value || '';
+      renderChartsTab();
+    }
+
+    function setTopChartMode(m) {
+      STATE.topChartMode = m;
+      renderTopTrendChart();
+    }
+
+    function toIsoDate(s) {
+      if (!s) return '';
+      const m = String(s).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : String(s);
+    }
+
+    function getPeriodBounds() {
+      const now = new Date();
+      const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const p = STATE.chartPeriod;
+      if (p === 'all') return { start: '', end: '' };
+      if (p === 'custom') return { start: STATE.chartCustomStart, end: STATE.chartCustomEnd };
+      if (p === 'ytd') return { start: `${now.getFullYear()}-01-01`, end: fmt(now) };
+      const d = new Date(now);
+      if (p === '1m') d.setMonth(d.getMonth() - 1);
+      else if (p === '3m') d.setMonth(d.getMonth() - 3);
+      else if (p === '6m') d.setMonth(d.getMonth() - 6);
+      else if (p === '1y') d.setFullYear(d.getFullYear() - 1);
+      return { start: fmt(d), end: fmt(now) };
+    }
+
+    function filterByPeriod(items, getDateFn) {
+      const { start, end } = getPeriodBounds();
+      return (items || []).filter(item => {
+        const d = toIsoDate(getDateFn(item));
+        if (!d) return false;
+        if (start && d < start) return false;
+        if (end && d > end) return false;
+        return true;
+      });
+    }
+
     function renderChartsTab() {
-      renderDualLineChart();
+      const { start, end } = getPeriodBounds();
+      document.getElementById('chartRangeLabel').textContent =
+        (!start && !end) ? '全履歴' : `${start || '最初'} 〜 ${end || '最新'}`;
+
+      renderTopTrendChart();
+      renderMonthlyPnlChart();
+      renderTradeReview();
+      renderBestWorstTrades();
       renderDonutChart();
       renderProfitRanking();
       renderAccountStack();
     }
 
-    function renderDualLineChart() {
-      const logs = STATE.data.assetLogs || [];
-      const el = document.getElementById('dualLineChart');
-      if (logs.length < 2) {
-        document.getElementById('chartRangeLabel').textContent = logs.length === 1 ? logs[0].date : '';
-        el.innerHTML = '<div class="empty" style="padding:46px 0;">日次資産ログが2日分以上たまると評価額vs元本グラフが描かれます。</div>';
+    function renderTopTrendChart() {
+      const logs = filterByPeriod(STATE.data.assetLogs || [], l => l.isoDate || l.date);
+      const trades = filterByPeriod((STATE.data.closedTrades || []).filter(t => !t.shortfall), t => t.isoDate);
+
+      // 自動モード：日次ログが2日未満なら「累計確定損益」を自動選択
+      const mode = STATE.topChartMode === 'auto' ? (logs.length >= 2 ? 'asset' : 'pnl') : STATE.topChartMode;
+      document.getElementById('topModePnl').classList.toggle('active', mode === 'pnl');
+      document.getElementById('topModeAsset').classList.toggle('active', mode === 'asset');
+      document.getElementById('topChartTitle').textContent =
+        mode === 'pnl' ? '📈 累計確定損益の推移（利確・損切り）' : '💼 評価額 vs 取得元本（日次ログ）';
+
+      const el = document.getElementById('topTrendChart');
+      const statsEl = document.getElementById('topTrendStats');
+
+      if (mode === 'asset') {
+        if (logs.length < 2) {
+          el.innerHTML = '<div class="empty" style="padding:26px 0;">選択期間の日次資産ログが2日分未満です。<br>上の「確定損益」タブで過去履歴の損益カーブを見られます。</div>';
+          statsEl.innerHTML = '';
+          return;
+        }
+        const W = 560, H = 145, padX = 10, padY = 14;
+        const allV = logs.flatMap(l => [l.market, l.cost]);
+        const minV = Math.min(...allV) * 0.98;
+        const maxV = Math.max(...allV) * 1.02;
+        const span = (maxV - minV) || 1;
+        const toPt = (val, i) => {
+          const x = padX + (i / (logs.length - 1)) * (W - padX * 2);
+          const y = H - padY - ((val - minV) / span) * (H - padY * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        };
+        const mPts = logs.map((l, i) => toPt(l.market, i));
+        const cPts = logs.map((l, i) => toPt(l.cost, i));
+        const areaPts = `${padX},${H - padY} ` + mPts.join(' ') + ` ${W - padX},${H - padY}`;
+        const first = logs[0], latest = logs[logs.length - 1];
+        const diff = latest.market - first.market;
+        const lineCol = latest.market >= latest.cost ? '#16a34a' : '#2563eb';
+
+        el.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" width="100%" height="142" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${lineCol}" stop-opacity="0.26"/>
+                <stop offset="100%" stop-color="${lineCol}" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            <polygon points="${areaPts}" fill="url(#areaGrad)"/>
+            <polyline points="${cPts.join(' ')}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"/>
+            <polyline points="${mPts.join(' ')}" fill="none" stroke="${lineCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-top:2px;">
+            <span>${esc(first.date)}</span>
+            <span><b style="color:${lineCol};">━</b> 評価額 ／ <b style="color:#94a3b8;">┅</b> 元本</span>
+            <span>${esc(latest.date)}</span>
+          </div>`;
+
+        statsEl.innerHTML = `
+          <div class="kpi-mini"><div class="k">期間評価額増減</div><div class="v ${signCls(diff)}">${fmtYen(diff, true)}</div></div>
+          <div class="kpi-mini"><div class="k">最新評価額</div><div class="v">${fmtYen(latest.market, false)}</div></div>
+          <div class="kpi-mini"><div class="k">ログ日数</div><div class="v">${logs.length}日分</div></div>`;
         return;
       }
-      document.getElementById('chartRangeLabel').textContent = `${logs[0].date} 〜 ${logs[logs.length - 1].date}`;
 
-      const W = 560, H = 135, padX = 10, padY = 14;
-      const allV = logs.flatMap(l => [l.market, l.cost]);
-      const minV = Math.min(...allV) * 0.98;
-      const maxV = Math.max(...allV) * 1.02;
+      // モード：累計確定損益カーブ
+      if (!trades.length) {
+        el.innerHTML = '<div class="empty" style="padding:26px 0;">選択期間に決済（売却）履歴がありません。</div>';
+        statsEl.innerHTML = '';
+        return;
+      }
+
+      let cum = 0, peak = 0, maxDD = 0;
+      const points = [{ label: '開始', val: 0 }];
+      trades.forEach(t => {
+        cum += t.pnl;
+        if (cum > peak) peak = cum;
+        if (cum - peak < maxDD) maxDD = cum - peak;
+        points.push({ label: t.isoDate, val: cum });
+      });
+
+      const W = 560, H = 145, padX = 10, padY = 16;
+      const vals = points.map(p => p.val);
+      const minV = Math.min(0, ...vals);
+      const maxV = Math.max(0, ...vals);
       const span = (maxV - minV) || 1;
-      const toPt = (val, i) => {
-        const x = padX + (i / (logs.length - 1)) * (W - padX * 2);
-        const y = H - padY - ((val - minV) / span) * (H - padY * 2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      };
-      const mPts = logs.map((l, i) => toPt(l.market, i));
-      const cPts = logs.map((l, i) => toPt(l.cost, i));
-      const areaPts = `${padX},${H - padY} ` + mPts.join(' ') + ` ${W - padX},${H - padY}`;
-      const latest = logs[logs.length - 1];
-      const lineCol = latest.market >= latest.cost ? '#16a34a' : '#2563eb';
+      const yOf = v => H - padY - ((v - minV) / span) * (H - padY * 2);
+      const zeroY = yOf(0);
+      const svgPts = points.map((p, i) => {
+        const x = padX + (i / (points.length - 1)) * (W - padX * 2);
+        return `${x.toFixed(1)},${yOf(p.val).toFixed(1)}`;
+      });
+      const lineCol = cum >= 0 ? '#16a34a' : '#dc2626';
+      const areaPts = `${padX},${zeroY.toFixed(1)} ` + svgPts.join(' ') + ` ${W - padX},${zeroY.toFixed(1)}`;
 
       el.innerHTML = `
-        <svg viewBox="0 0 ${W} ${H}" width="100%" height="132" preserveAspectRatio="none">
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="142" preserveAspectRatio="none">
           <defs>
-            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="${lineCol}" stop-opacity="0.26"/>
+            <linearGradient id="pnlGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${lineCol}" stop-opacity="0.25"/>
               <stop offset="100%" stop-color="${lineCol}" stop-opacity="0.02"/>
             </linearGradient>
           </defs>
-          <polygon points="${areaPts}" fill="url(#areaGrad)"/>
-          <polyline points="${cPts.join(' ')}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"/>
-          <polyline points="${mPts.join(' ')}" fill="none" stroke="${lineCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="${padX}" y1="${zeroY.toFixed(1)}" x2="${W - padX}" y2="${zeroY.toFixed(1)}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+          <polygon points="${areaPts}" fill="url(#pnlGrad)"/>
+          <polyline points="${svgPts.join(' ')}" fill="none" stroke="${lineCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-top:2px;">
-          <span><b style="color:${lineCol};">━</b> 評価額 ${fmtYen(latest.market,false)}</span>
-          <span><b style="color:#94a3b8;">┅</b> 元本 ${fmtYen(latest.cost,false)}</span>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-top:2px;">
+          <span>${esc(trades[0].isoDate)}</span>
+          <span>決済 ${trades.length}回</span>
+          <span>${esc(trades[trades.length - 1].isoDate)}</span>
         </div>`;
+
+      statsEl.innerHTML = `
+        <div class="kpi-mini"><div class="k">期間純損益</div><div class="v ${signCls(cum)}">${fmtYen(cum, true)}</div></div>
+        <div class="kpi-mini"><div class="k">最高到達益</div><div class="v pos">${fmtYen(peak, true)}</div></div>
+        <div class="kpi-mini"><div class="k">最大DD(凹み)</div><div class="v neg">${fmtYen(maxDD, true)}</div></div>`;
+    }
+
+    function renderMonthlyPnlChart() {
+      const trades = filterByPeriod((STATE.data.closedTrades || []).filter(t => !t.shortfall), t => t.isoDate);
+      const box = document.getElementById('monthlyPnlChart');
+      if (!trades.length) {
+        box.innerHTML = '<div class="empty">選択期間に月別の決済データがありません。</div>';
+        return;
+      }
+
+      const byMonth = {};
+      trades.forEach(t => {
+        const m = t.month || t.isoDate.slice(0, 7);
+        if (!byMonth[m]) byMonth[m] = { month: m, win: 0, loss: 0, net: 0, count: 0 };
+        if (t.pnl >= 0) byMonth[m].win += t.pnl;
+        else byMonth[m].loss += t.pnl; // 負の値
+        byMonth[m].net += t.pnl;
+        byMonth[m].count++;
+      });
+
+      const list = Object.values(byMonth).sort((a, b) => a.month.localeCompare(b.month));
+      const maxAbs = Math.max(...list.map(x => Math.max(x.win, Math.abs(x.loss))), 1);
+      const colW = 44;
+      const W = Math.max(320, list.length * colW + 24);
+      const H = 160, midY = 78, maxBarH = 60;
+
+      const bars = list.map((m, i) => {
+        const cx = 18 + i * colW + colW / 2;
+        const wH = (m.win / maxAbs) * maxBarH;
+        const lH = (Math.abs(m.loss) / maxAbs) * maxBarH;
+        const netY = midY - (m.net / maxAbs) * maxBarH;
+        const lbl = m.month.slice(2).replace('-', '/'); // 26/11
+        return `
+          <g>
+            ${m.win > 0 ? `<rect x="${cx - 11}" y="${(midY - wH).toFixed(1)}" width="22" height="${wH.toFixed(1)}" rx="3" fill="#22c55e" opacity="0.88"/>` : ''}
+            ${m.loss < 0 ? `<rect x="${cx - 11}" y="${midY}" width="22" height="${lH.toFixed(1)}" rx="3" fill="#ef4444" opacity="0.88"/>` : ''}
+            <circle cx="${cx}" cy="${netY.toFixed(1)}" r="4" fill="#0f2544" stroke="#fff" stroke-width="1.5"/>
+            <text x="${cx}" y="${H - 4}" text-anchor="middle" font-size="10" fill="#475569" font-weight="700">${lbl}</text>
+          </g>`;
+      }).join('');
+
+      const winMonths = list.filter(m => m.net > 0).length;
+      const sumWin = list.reduce((s, m) => s + m.win, 0);
+      const sumLoss = list.reduce((s, m) => s + m.loss, 0);
+
+      box.innerHTML = `
+        <div class="scroll-chart-wrap">
+          <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;min-width:100%;">
+            <line x1="8" y1="${midY}" x2="${W - 8}" y2="${midY}" stroke="#94a3b8" stroke-width="1.2"/>
+            ${bars}
+          </svg>
+        </div>
+        <div class="kpi-mini-grid">
+          <div class="kpi-mini"><div class="k">利確合計</div><div class="v pos">${fmtYen(sumWin, true)}</div></div>
+          <div class="kpi-mini"><div class="k">損切り合計</div><div class="v neg">${fmtYen(sumLoss, true)}</div></div>
+          <div class="kpi-mini"><div class="k">月間勝率</div><div class="v">${winMonths}/${list.length}ヶ月</div></div>
+        </div>`;
+    }
+
+    function renderTradeReview() {
+      const allInPeriod = filterByPeriod(STATE.data.closedTrades || [], t => t.isoDate);
+      const valid = allInPeriod.filter(t => !t.shortfall);
+      const excluded = allInPeriod.length - valid.length;
+      const box = document.getElementById('tradeReviewBox');
+      document.getElementById('reviewCountLabel').textContent = `対象 ${valid.length}回`;
+
+      if (!valid.length) {
+        box.innerHTML = '<div class="empty">選択期間に分析可能な決済履歴がありません。</div>';
+        return;
+      }
+
+      const wins = valid.filter(t => t.pnl > 0);
+      const losses = valid.filter(t => t.pnl < 0);
+      const even = valid.length - wins.length - losses.length;
+      const winRate = (wins.length / valid.length) * 100;
+
+      const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
+      const grossLoss = Math.abs(losses.reduce((s, t) => s + t.pnl, 0));
+      const pf = grossLoss > 0 ? (grossWin / grossLoss) : (grossWin > 0 ? 99.9 : 0);
+
+      const avgWin = wins.length ? (grossWin / wins.length) : 0;
+      const avgLoss = losses.length ? (grossLoss / losses.length) : 0;
+      const rr = avgLoss > 0 ? (avgWin / avgLoss) : (avgWin > 0 ? 99.9 : 0);
+
+      const winPctArr = wins.filter(t => t.pnlPct !== null).map(t => t.pnlPct);
+      const lossPctArr = losses.filter(t => t.pnlPct !== null).map(t => t.pnlPct);
+      const avgWinPct = winPctArr.length ? (winPctArr.reduce((a, b) => a + b, 0) / winPctArr.length) : null;
+      const avgLossPct = lossPctArr.length ? (lossPctArr.reduce((a, b) => a + b, 0) / lossPctArr.length) : null;
+
+      const winDaysArr = wins.filter(t => t.holdDays !== null).map(t => t.holdDays);
+      const lossDaysArr = losses.filter(t => t.holdDays !== null).map(t => t.holdDays);
+      const avgWinDays = winDaysArr.length ? Math.round(winDaysArr.reduce((a, b) => a + b, 0) / winDaysArr.length) : null;
+      const avgLossDays = lossDaysArr.length ? Math.round(lossDaysArr.reduce((a, b) => a + b, 0) / lossDaysArr.length) : null;
+
+      // 自動診断メッセージ
+      let diagCls = '', diagText = '';
+      if (losses.length > 0 && rr < 0.8 && winRate >= 55) {
+        diagCls = 'warn';
+        diagText = `⚠️ <b>コツコツドカン傾向</b>：勝率は ${winRate.toFixed(0)}% と高い一方、平均損切り(${fmtYen(-avgLoss,true)})が平均利確(${fmtYen(avgWin,true)})を上回っています。損切りラインの前倒しか、利確を伸ばす余地があります。`;
+      } else if (avgWinDays !== null && avgLossDays !== null && avgLossDays > avgWinDays * 1.8 && avgLossDays >= 14) {
+        diagCls = 'warn';
+        diagText = `⚠️ <b>塩漬け傾向あり</b>：利確は平均 ${avgWinDays}日 なのに対し、損切りは平均 ${avgLossDays}日 引っ張っています。含み損の早期撤退ルールを意識すると資金効率が上がります。`;
+      } else if (pf >= 1.5) {
+        diagCls = 'good';
+        diagText = `✅ <b>好バランス（PF ${pf >= 99 ? '∞' : pf.toFixed(2)}）</b>：損小利大または高勝率で利益が積み上がっています。今の勝ちパターン（保有平均 ${avgWinDays !== null ? avgWinDays + '日' : '-'}）を維持しましょう。`;
+      } else if (pf >= 1.0) {
+        diagCls = '';
+        diagText = `ℹ️ <b>微益圏（PF ${pf.toFixed(2)}）</b>：トータル黒字ですが余裕は薄めです。ワースト損切り3件の共通点を見直すだけで一気に伸びます。`;
+      } else {
+        diagCls = 'warn';
+        diagText = `🚨 <b>損失先行（PF ${pf.toFixed(2)}）</b>：総損失が総利益を上回っています。下のワースト損切りを確認し、エントリー根拠やロット配分を振り返ってみましょう。`;
+      }
+
+      box.innerHTML = `
+        <div class="kpi-mini-grid" style="margin-top:0;">
+          <div class="kpi-mini">
+            <div class="k">勝率</div>
+            <div class="v ${winRate >= 50 ? 'pos' : 'neg'}">${winRate.toFixed(1)}%</div>
+            <div class="s">${wins.length}勝 ${losses.length}敗${even ? ' ' + even + '分' : ''}</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k">PF (総益÷総損)</div>
+            <div class="v ${pf >= 1.2 ? 'pos' : (pf < 1 ? 'neg' : '')}">${pf >= 99 ? '∞' : pf.toFixed(2)}</div>
+            <div class="s">1.5以上で優秀</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k">損益率 (RR比)</div>
+            <div class="v ${rr >= 1.0 ? 'pos' : 'neg'}">${rr >= 99 ? '∞' : rr.toFixed(2)}</div>
+            <div class="s">平均益÷平均損</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k">平均利確</div>
+            <div class="v pos">${fmtYen(avgWin, true)}</div>
+            <div class="s">${avgWinPct !== null ? fmtPct(avgWinPct) : '-'}</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k">平均損切り</div>
+            <div class="v neg">${losses.length ? fmtYen(-avgLoss, true) : '¥0'}</div>
+            <div class="s">${avgLossPct !== null ? fmtPct(avgLossPct) : '-'}</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k">平均保有日数</div>
+            <div class="v" style="font-size:12px;">勝${avgWinDays !== null ? avgWinDays : '-'}日 / 負${avgLossDays !== null ? avgLossDays : '-'}日</div>
+            <div class="s">早売り・塩漬け指標</div>
+          </div>
+        </div>
+        <div class="diag-box ${diagCls}">${diagText}</div>
+        ${excluded > 0 ? `<div style="font-size:10px;color:#64748b;margin-top:6px;">※CSV期間前の買付が不足している ${excluded}件 は統計ノイズ防止のため除外しています。</div>` : ''}`;
+    }
+
+    function renderBestWorstTrades() {
+      const valid = filterByPeriod((STATE.data.closedTrades || []).filter(t => !t.shortfall), t => t.isoDate);
+      const box = document.getElementById('bestWorstBox');
+      const best = [...valid].filter(t => t.pnl > 0).sort((a, b) => b.pnl - a.pnl).slice(0, 3);
+      const worst = [...valid].filter(t => t.pnl < 0).sort((a, b) => a.pnl - b.pnl).slice(0, 3);
+
+      if (!best.length && !worst.length) {
+        box.innerHTML = '<div class="empty">選択期間に利確・損切り履歴がありません。</div>';
+        return;
+      }
+
+      const renderRows = (arr, isWin) => arr.length ? arr.map(t => `
+        <div class="hl-row">
+          <div style="min-width:0;">
+            <div style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.code)} ${esc(t.name)}</div>
+            <div style="font-size:10px;color:#64748b;">
+              ${esc(t.isoDate)} ／ ${t.qty.toLocaleString()}株 (¥${t.avgCost}→¥${t.sellPrice})
+              ${t.holdDays !== null ? `／ 保有${t.holdDays}日` : ''}
+            </div>
+          </div>
+          <div style="text-align:right;white-space:nowrap;">
+            <div class="${isWin ? 'pos' : 'neg'}" style="font-weight:900;">${fmtYen(t.pnl, true)}</div>
+            <div style="font-size:10px;font-weight:700;" class="${isWin ? 'pos' : 'neg'}">${t.pnlPct !== null ? fmtPct(t.pnlPct) : ''}</div>
+          </div>
+        </div>`).join('') : '<div style="font-size:12px;color:#94a3b8;padding:6px 0;">該当なし</div>';
+
+      box.innerHTML = `
+        <div style="font-size:12px;font-weight:800;color:var(--green);margin-bottom:4px;">🏆 ベスト利確 TOP3</div>
+        ${renderRows(best, true)}
+        <div style="font-size:12px;font-weight:800;color:var(--red);margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--border);">🩸 ワースト損切り TOP3（反省チェック）</div>
+        ${renderRows(worst, false)}`;
     }
 
     function renderDonutChart() {
