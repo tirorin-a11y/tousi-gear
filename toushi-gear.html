@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2544">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>投資ギア Mobile</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --navy: #0f2544;
+      --navy-2: #1e3a5f;
+      --blue: #2563eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(82px + env(safe-area-inset-bottom));
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* ヘッダー */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: linear-gradient(135deg, var(--navy), var(--navy-2));
+      color: #fff; padding: 12px 14px 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(15, 37, 68, 0.25);
+    }
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+    .brand-sub { font-size: 11px; color: #cbd5e1; margin-top: 1px; }
+    .top-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; border-radius: 10px; padding: 6px 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+
+    .container { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
+    .tab-view { display: none; }
+    .tab-view.active { display: block; animation: fadeIn 0.14s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    /* カード＆見出し */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+    .sec-title {
+      font-size: 13px; font-weight: 800; color: var(--navy);
+      margin: 14px 2px 8px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .sec-title small { font-weight: 600; color: var(--muted); font-size: 11px; }
+
+    /* ヒーローカード */
+    .hero { background: linear-gradient(145deg, #0f2544, #1d4ed8); color: #fff; border: none; padding: 16px; }
+    .hero-label { font-size: 11px; color: #bfdbfe; font-weight: 600; }
+    .hero-val { font-size: 28px; font-weight: 900; letter-spacing: -0.02em; margin: 2px 0 10px; }
+    .hero-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .hero-box { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 8px 10px; }
+    .hero-box .lb { font-size: 10px; color: #dbeafe; }
+    .hero-box .vl { font-size: 15px; font-weight: 800; margin-top: 2px; }
+    .hero-sub { font-size: 11px; opacity: 0.92; font-weight: 700; }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .hero .pos { color: #86efac; }
+    .hero .neg { color: #fca5a5; }
+
+    /* バッジ */
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; line-height: 1.2;
+    }
+    .b-exit { background: #991b1b; color: #fff; }
+    .b-cool { background: #475569; color: #fff; }
+    .b-heat { background: #ea580c; color: #fff; }
+    .b-hot  { background: #fee2e2; color: #991b1b; }
+    .b-sd   { background: #dcfce7; color: #14532d; }
+    .b-vol  { background: #fef3c7; color: #92400e; }
+    .b-low  { background: #f3e8ff; color: #6b21a8; }
+    .b-val  { background: #dbeafe; color: #1e40af; }
+    .b-wait { background: #fef9c3; color: #854d0e; }
+    .b-neu  { background: #f1f5f9; color: #475569; }
+    .b-score { background: var(--navy); color: #fff; }
+    .b-score-hi { background: var(--green); color: #fff; }
+
+    /* 銘柄タイルカード */
+    .stock-card {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px;
+    }
+    .stock-card.exit-alert { border: 2px solid var(--red); background: #fff5f5; }
+    .sc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .sc-name { font-size: 15px; font-weight: 800; }
+    .sc-code { font-size: 11px; color: var(--muted); font-weight: 700; margin-right: 4px; }
+    .sc-price { text-align: right; white-space: nowrap; }
+    .sc-price .p { font-size: 16px; font-weight: 800; }
+    .sc-price .chg { font-size: 11px; font-weight: 700; }
+
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border);
+    }
+    .m-cell { background: #f8fafc; border-radius: 8px; padding: 6px 8px; }
+    .m-cell .k { font-size: 10px; color: var(--muted); }
+    .m-cell .v { font-size: 12px; font-weight: 800; margin-top: 1px; word-break: break-all; }
+
+    .sc-foot {
+      margin-top: 8px; font-size: 11px; color: #334155; background: #f8fafc;
+      border-radius: 8px; padding: 6px 8px; line-height: 1.5;
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;
+    }
+    .del-btn {
+      background: #fff; border: 1px solid #fecaca; color: #b91c1c;
+      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+
+    /* ピル＆口座チップ */
+    .pill-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+    .pill {
+      flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .acc-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+    .acc-chip { min-width: 145px; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .acc-chip .an { font-size: 11px; font-weight: 800; color: var(--navy); }
+    .acc-chip .av { font-size: 15px; font-weight: 900; margin: 2px 0; }
+    .acc-chip .ap { font-size: 11px; font-weight: 700; }
+
+    /* グラフタブ専用 */
+    .donut-layout { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .donut-svg-box { width: 148px; height: 148px; flex-shrink: 0; margin: 0 auto; position: relative; }
+    .donut-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; pointer-events: none;
+    }
+    .donut-legend { flex: 1; min-width: 165px; display: flex; flex-direction: column; gap: 6px; }
+    .leg-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; gap: 6px; }
+    .leg-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .leg-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .bar-item { margin-bottom: 10px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+    .bar-track {
+      height: 12px; background: #f1f5f9; border-radius: 999px; position: relative; overflow: hidden;
+    }
+    .bar-zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #94a3b8; z-index: 2; }
+    .bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+
+    .stack-bar { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: #e2e8f0; margin: 8px 0 10px; }
+    .stack-seg { height: 100%; }
+
+    /* 通知カード */
+    .nt-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px; cursor: pointer;
+    }
+    .nt-card.unread { border-left: 4px solid var(--blue); background: #f8fbff; }
+    .nt-card.nt-exit { border-left: 4px solid var(--red); background: #fff5f5; }
+    .nt-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .nt-title { font-size: 14px; font-weight: 800; margin-bottom: 4px; }
+    .nt-detail { font-size: 12px; color: #334155; white-space: pre-wrap; line-height: 1.5; }
+
+    /* フローティング監視追加ボタン（FAB） */
+    .fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      z-index: 55;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.42);
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .fab:active { transform: scale(0.95); }
+
+    /* 下部固定5タブ */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+      background: #fff; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .nav-btn {
+      background: none; border: none; display: flex; flex-direction: column;
+      align-items: center; gap: 2px; font-size: 10px; font-weight: 700;
+      color: var(--muted); cursor: pointer; position: relative; padding: 4px 0;
+    }
+    .nav-btn .ico { font-size: 19px; line-height: 1.1; }
+    .nav-btn.active { color: var(--blue); }
+    .nav-badge {
+      position: absolute; top: 0; right: calc(50% - 20px);
+      background: var(--red); color: #fff; font-size: 10px; font-weight: 800;
+      min-width: 17px; height: 17px; border-radius: 999px;
+      display: none; align-items: center; justify-content: center; padding: 0 4px;
+    }
+
+    /* ボトムシートモーダル（監視追加・設定・簡易トレード入力） */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(2px);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-bg.show { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+      background: #fff; border-radius: 20px 20px 0 0;
+      padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+      animation: slideUp 0.18s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-size: 16px; font-weight: 800; color: var(--navy); }
+    .close-btn {
+      background: #f1f5f9; border: none; border-radius: 50%; width: 32px; height: 32px;
+      font-size: 16px; font-weight: 800; color: #475569; cursor: pointer;
+    }
+
+    label.fl { display: block; font-size: 11px; font-weight: 800; color: #334155; margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 10px 11px; border: 1px solid #cbd5e1;
+      border-radius: 10px; background: #fff; font-size: 15px; color: var(--text);
+    }
+    input:focus, select:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+    .btn-primary {
+      width: 100%; padding: 13px; border: none; border-radius: 12px;
+      background: var(--blue); color: #fff; font-size: 15px; font-weight: 800;
+      cursor: pointer; margin-top: 14px;
+    }
+    .btn-sub {
+      padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+      background: #fff; color: var(--navy); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    /* キューチップ（ポンポン追加用） */
+    .quick-row { display: flex; gap: 6px; }
+    .quick-row input { flex: 1; }
+    .quick-row button {
+      padding: 0 16px; border: none; border-radius: 10px;
+      background: var(--navy); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap;
+    }
+    .chip-pool {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+      min-height: 36px; padding: 8px; background: #f8fafc;
+      border: 1px dashed #cbd5e1; border-radius: 10px;
+    }
+    .q-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af;
+      padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 800;
+    }
+    .q-chip button {
+      background: none; border: none; color: #1e40af; font-weight: 900;
+      cursor: pointer; padding: 0; font-size: 14px; line-height: 1;
+    }
+    .check-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 12px;
+      font-size: 13px; font-weight: 700; color: #334155; cursor: pointer;
+    }
+    .check-row input { width: 18px; height: 18px; margin: 0; }
+
+    /* ローダー＆トースト */
+    .overlay {
+      position: fixed; inset: 0; z-index: 120; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px);
+    }
+    .overlay.show { display: flex; }
+    .spinner-box { background: #fff; border-radius: 14px; padding: 20px 26px; text-align: center; }
+    .spinner {
+      width: 32px; height: 32px; border: 4px solid #e2e8f0; border-top-color: var(--blue);
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      z-index: 130; background: #0f172a; color: #fff; padding: 10px 16px;
+      border-radius: 10px; font-size: 12px; font-weight: 700; max-width: 92vw;
+      display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    }
+    .empty { text-align: center; padding: 22px 12px; color: var(--muted); font-size: 13px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  </style>
+</head>
+<body>
+
+  <!-- 上部バー -->
+  <header class="topbar">
+    <div>
+      <div class="brand-title">📈 投資ギア Mobile</div>
+      <div class="brand-sub" id="lastUpdLabel">接続設定を確認中...</div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="tradeBtnTop" style="display:none;" onclick="openModal('tradeModal')">➕取引</button>
+      <button class="icon-btn" onclick="runFullRefresh()">🔄更新</button>
+      <button class="icon-btn" onclick="openSettingsModal()">⚙️</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 未設定ガイド（初回のみ表示） -->
+    <div id="setupBanner" class="card" style="display:none; border:2px solid #2563eb; background:#eff6ff;">
+      <div style="font-size:15px;font-weight:800;color:#1e3a5f;margin-bottom:6px;">🔐 初期接続設定が必要です</div>
+      <div style="font-size:12px;color:#334155;line-height:1.6;">
+        あなたのGASデプロイURLと合言葉（APIトークン）をブラウザ内のみに安全保存して接続します。
+      </div>
+      <button class="btn-primary" style="margin-top:10px;" onclick="openSettingsModal()">⚙️ 接続設定を開く</button>
+    </div>
+
+    <!-- ==================== 1. ホーム ==================== -->
+    <section id="tab-home" class="tab-view active">
+      <div class="card hero">
+        <div class="hero-label">総現在評価額（保有ポートフォリオ）</div>
+        <div class="hero-val" id="kpiMarket">¥0</div>
+        <div class="hero-grid">
+          <div class="hero-box">
+            <div class="lb">評価損益（含み）</div>
+            <div class="vl" id="kpiUnrealized">¥0</div>
+            <div class="hero-sub" id="kpiRate">0.00%</div>
+          </div>
+          <div class="hero-box">
+            <div class="lb">トータル損益（確定・配当込）</div>
+            <div class="vl" id="kpiTotal">¥0</div>
+            <div class="hero-sub" id="kpiRealDiv">確定 ¥0 / 配当 ¥0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-title">
+        <span>🔥 出口警戒 ＆ 注目シグナル</span>
+        <small id="homeModeBadge"></small>
+      </div>
+      <div id="homeSignals"></div>
+    </section>
+
+    <!-- ==================== 2. 保有銘柄 ==================== -->
+    <section id="tab-holdings" class="tab-view">
+      <div class="sec-title"><span>🏦 口座区分別サマリー</span></div>
+      <div class="acc-row" id="accSummaryRow"></div>
+
+      <div class="pill-row">
+        <button class="pill active" id="holdFilterActive" onclick="setHoldFilter('active')">保有中のみ</button>
+        <button class="pill" id="holdFilterAll" onclick="setHoldFilter('all')">すべて（売却済含む）</button>
+      </div>
+      <div id="holdingsList"></div>
+    </section>
+
+    <!-- ==================== 3. グラフ（新設） ==================== -->
+    <section id="tab-charts" class="tab-view">
+      <div class="sec-title">
+        <span>📈 評価額 vs 取得元本 推移</span>
+        <small id="chartRangeLabel"></small>
+      </div>
+      <div class="card" style="padding:12px;">
+        <div id="dualLineChart" style="width:100%;height:155px;"></div>
+      </div>
+
+      <div class="sec-title">
+        <span>🍩 銘柄別ポートフォリオ構成比</span>
+        <small>現在評価額ベース</small>
+      </div>
+      <div class="card">
+        <div id="donutChartBox"></div>
+      </div>
+
+      <div class="sec-title">
+        <span>🏆 銘柄別 損益ランキング</span>
+        <div>
+          <button class="pill active" id="rankUnreal" style="padding:4px 10px;font-size:11px;" onclick="setRankMode('unrealized')">含み損益</button>
+          <button class="pill" id="rankTotal" style="padding:4px 10px;font-size:11px;" onclick="setRankMode('total')">トータル</button>
+        </div>
+      </div>
+      <div class="card" id="profitRankBox"></div>
+
+      <div class="sec-title"><span>🏦 口座区分バランス</span></div>
+      <div class="card" id="accountStackBox"></div>
+    </section>
+
+    <!-- ==================== 4. 銘柄分析 ==================== -->
+    <section id="tab-analysis" class="tab-view">
+      <div class="sec-title">
+        <span>🎯 分析モード切替</span>
+        <small id="watchSlotBadge">監視枠: -</small>
+      </div>
+      <div class="pill-row" id="modePills">
+        <button class="pill" data-mode="デュアル(週足×日足)" onclick="switchMode(this.dataset.mode)">デュアル</button>
+        <button class="pill" data-mode="中長期(週足軸)" onclick="switchMode(this.dataset.mode)">中長期(週足)</button>
+        <button class="pill" data-mode="短期(日足軸)" onclick="switchMode(this.dataset.mode)">短期(日足)</button>
+      </div>
+
+      <div class="pill-row">
+        <button class="pill active" id="sortSig" onclick="setAnalysisSort('signal')">警戒・スコア順</button>
+        <button class="pill" id="sortVol" onclick="setAnalysisSort('vol')">出来高倍率順</button>
+        <button class="pill" id="sortCode" onclick="setAnalysisSort('code')">コード順</button>
+      </div>
+      <div id="analysisList"></div>
+    </section>
+
+    <!-- ==================== 5. 通知ボックス ==================== -->
+    <section id="tab-notify" class="tab-view">
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button class="btn-sub" style="flex:1;" onclick="markRead('ALL')">✓ すべて既読</button>
+        <button class="btn-sub" style="flex:1;" onclick="triggerAlertTest()">🔔 今すぐ判定＆通知</button>
+      </div>
+      <div id="notifyList"></div>
+    </section>
+  </main>
+
+  <!-- 右下フローティング：ポンポン監視銘柄追加ボタン -->
+  <button class="fab" onclick="openWatchModal()">＋ 監視追加</button>
+
+  <!-- 下部固定5タブ -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home" onclick="goTab('home')"><span class="ico">🏠</span>ホーム</button>
+    <button class="nav-btn" data-tab="holdings" onclick="goTab('holdings')"><span class="ico">💼</span>保有</button>
+    <button class="nav-btn" data-tab="charts" onclick="goTab('charts')"><span class="ico">📊</span>グラフ</button>
+    <button class="nav-btn" data-tab="analysis" onclick="goTab('analysis')"><span class="ico">🔎</span>分析</button>
+    <button class="nav-btn" data-tab="notify" onclick="goTab('notify')">
+      <span class="ico">🔔</span>通知
+      <span class="nav-badge" id="unreadBadge">0</span>
+    </button>
+  </nav>
+
+  <!-- ==================== モーダル①：監視銘柄ポンポン追加 ==================== -->
+  <div class="modal-bg" id="watchModal" onclick="if(event.target===this) closeModal('watchModal')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title">👀 監視銘柄をポンポン追加</div>
+        <button class="close-btn" onclick="closeModal('watchModal')">×</button>
+      </div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:8px;">
+        4桁コードを入れて「追加」を連打、またはスペース区切りで複数まとめて入力できます（例: <code style="background:#f1f5f9;padding:1px 4px;border-radius:4px;">6858 3350 4592</code>）。<br>
+        現在の空き枠：<b id="modalWatchRemain">-</b>
+      </div>
+
+      <div class="quick-row">
+        <input type="text" id="watchCodeInput" placeholder="4桁コード (例: 6858)" onkeydown="if(event.key==='Enter'){event.preventDefault();queueWatchCodes();}">
+        <button type="button" onclick="queueWatchCodes()">＋ リストへ</button>
+      </div>
+
+      <div class="chip-pool" id="watchChipPool">
+        <span style="font-size:12px;color:#94a3b8;">追加待ちの銘柄がここに並びます</span>
+      </div>
+
+      <div class="form-grid" style="margin-top:6px;">
+        <div>
+          <label class="fl">監視スタンス</label>
+          <select id="watchStance">
+            <option value="全体連動">全体連動</option>
+            <option value="日足固定">日足固定（グロース向）</option>
+            <option value="週足固定">週足固定（大型向）</option>
+          </select>
+        </div>
+        <div>
+          <label class="fl">ひとことメモ（任意）</label>
+          <input type="text" id="watchMemo" placeholder="決算期待・ワラント注意等">
+        </div>
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" id="watchFetchNow" checked>
+        <span>追加と同時に最新株価・需給・空売りを取得する</span>
+      </label>
+      <div style="font-size:11px;color:#64748b;margin:2px 0 0 26px;">
+        ※大量に放り込むときはチェックを外すと1秒で登録完了します（後から🔄更新で一括取得）
+      </div>
+
+      <button class="btn-primary" onclick="submitWatchBatch()">監視リストにまとめて登録する</button>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル②：接続設定（URL＋合言葉＋入力ON/OFF） ==================== -->
+  <div class="modal-bg" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title">⚙️ 接続・アプリ設定</div>
+        <button class="close-btn" onclick="closeModal('settingsModal')">×</button>
+      </div>
+
+      <label class="fl">GAS ウェブアプリ デプロイURL</label>
+      <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/....../exec">
+
+      <label class="fl">合言葉（APIトークン）</label>
+      <input type="password" id="cfgToken" placeholder="WebAppApi.gs に設定した合言葉">
+
+      <label class="check-row" style="margin-top:14px;">
+        <input type="checkbox" id="cfgShowTrade">
+        <span>ヘッダーに「➕取引」入力ボタンを表示する（初期OFF）</span>
+      </label>
+      <div style="font-size:11px;color:#64748b;margin:2px 0 0 26px;">
+        ※利用する場合は GAS側 <code>ALLOW_TRADE_WRITE</code> も <code>true</code> に設定してください
+      </div>
+
+      <button class="btn-primary" onclick="saveSettingsAndConnect()">設定を保存して接続テスト</button>
+
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <a id="sheetLinkBtn" href="#" target="_blank" class="btn-sub" style="flex:1;text-align:center;text-decoration:none;">📊 スプレッドシートを開く</a>
+        <button class="btn-sub" style="flex:1;color:#b91c1c;" onclick="clearLocalCache()">🗑️ キャッシュ削除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル③：簡易トレード入力（設定ON時のみ） ==================== -->
+  <div class="modal-bg" id="tradeModal" onclick="if(event.target===this) closeModal('tradeModal')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title">➕ 簡易トレード記録</div>
+        <button class="close-btn" onclick="closeModal('tradeModal')">×</button>
+      </div>
+      <div class="form-grid">
+        <div><label class="fl">約定日</label><input type="date" id="trDate"></div>
+        <div><label class="fl">区分</label>
+          <select id="trSide"><option value="買">買付</option><option value="売">売却</option><option value="配当">配当</option></select>
+        </div>
+        <div><label class="fl">銘柄コード</label><input type="text" id="trCode" placeholder="4883" maxlength="5"></div>
+        <div><label class="fl">口座区分</label>
+          <select id="trAccount"><option value="NISA成長">NISA成長</option><option value="特定">特定</option><option value="NISAつみたて">NISAつみたて</option><option value="一般">一般</option></select>
+        </div>
+        <div><label class="fl">数量（株）</label><input type="number" id="trQty" inputmode="numeric"></div>
+        <div><label class="fl">単価（円）</label><input type="number" id="trPrice" step="0.01" inputmode="decimal"></div>
+        <div><label class="fl">証券会社</label>
+          <select id="trBroker"><option value="大和コネクト">大和コネクト</option><option value="楽天">楽天</option><option value="松井">松井</option><option value="その他">その他</option></select>
+        </div>
+        <div><label class="fl">手数料・税</label><input type="number" id="trFee" value="0" inputmode="numeric"></div>
+      </div>
+      <label class="fl">メモ</label>
+      <input type="text" id="trMemo" placeholder="任意メモ">
+      <button class="btn-primary" onclick="submitTrade()">取引履歴に記録する</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="loader">
+    <div class="spinner-box">
+      <div class="spinner"></div>
+      <div id="loaderText" style="font-size:13px;font-weight:700;color:#1e293b;white-space:pre-line;">読み込み中...</div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CFG_KEY   = 'toushi_gear_cfg_v2';
+    const CACHE_KEY = 'toushi_gear_cache_v2';
+    const CHART_PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#db2777', '#64748b'];
+
+    const STATE = {
+      cfg: { url: '', token: '', showTrade: false },
+      data: null,
+      holdFilter: 'active',
+      analysisSort: 'signal',
+      rankMode: 'unrealized',
+      watchQueue: []
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const d = new Date();
+      document.getElementById('trDate').value =
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+      try {
+        const savedCfg = localStorage.getItem(CFG_KEY);
+        if (savedCfg) STATE.cfg = Object.assign(STATE.cfg, JSON.parse(savedCfg));
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+          STATE.data = JSON.parse(cached);
+          renderAll();
+        }
+      } catch (e) {}
+
+      applyUiPrefs();
+
+      if (!STATE.cfg.url || !STATE.cfg.token) {
+        document.getElementById('setupBanner').style.display = 'block';
+        document.getElementById('lastUpdLabel').textContent = '未接続（⚙️から設定してください）';
+      } else {
+        callApi('dashboard', {}, STATE.data ? '' : '最新データを同期中...');
+      }
+    });
+
+    function applyUiPrefs() {
+      document.getElementById('tradeBtnTop').style.display = STATE.cfg.showTrade ? 'inline-block' : 'none';
+    }
+
+    function showLoader(msg) {
+      document.getElementById('loaderText').textContent = msg || '処理中...';
+      document.getElementById('loader').classList.add('show');
+    }
+    function hideLoader() { document.getElementById('loader').classList.remove('show'); }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 3600);
+    }
+
+    function goTab(name) {
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('show'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+    /* ---------- GAS通信（POST + text/plain + 合言葉トークン） ---------- */
+    async function callApi(action, extraPayload, loaderMsg) {
+      if (!STATE.cfg.url || !STATE.cfg.token) {
+        toast('先に⚙️からGAS URLと合言葉を設定してください');
+        openSettingsModal();
+        return null;
+      }
+      if (loaderMsg) showLoader(loaderMsg);
+      try {
+        const res = await fetch(STATE.cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(Object.assign({ token: STATE.cfg.token, action }, extraPayload || {}))
+        });
+        const text = await res.text();
+        let json;
+        try { json = JSON.parse(text); }
+        catch (_) { throw new Error('GASからJSON以外の応答が返りました（デプロイ権限が「全員」か確認してください）'); }
+
+        hideLoader();
+        if (!json.ok) {
+          toast(json.message || 'エラーが発生しました');
+          if (json.authError) openSettingsModal();
+          return json;
+        }
+        if (json.kpi) {
+          STATE.data = json;
+          document.getElementById('setupBanner').style.display = 'none';
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(json)); } catch (e) {}
+          renderAll();
+        }
+        if (json.message) toast(json.message);
+        return json;
+      } catch (err) {
+        hideLoader();
+        toast('通信エラー: ' + err.message);
+        return null;
+      }
+    }
+
+    /* ---------- 設定モーダル ---------- */
+    function openSettingsModal() {
+      document.getElementById('cfgGasUrl').value = STATE.cfg.url || '';
+      document.getElementById('cfgToken').value = STATE.cfg.token || '';
+      document.getElementById('cfgShowTrade').checked = !!STATE.cfg.showTrade;
+      openModal('settingsModal');
+    }
+
+    async function saveSettingsAndConnect() {
+      const url = document.getElementById('cfgGasUrl').value.trim();
+      const token = document.getElementById('cfgToken').value.trim();
+      const showTrade = document.getElementById('cfgShowTrade').checked;
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        toast('正しいGASウェブアプリURL（/exec）を入力してください');
+        return;
+      }
+      if (!token) {
+        toast('合言葉（APIトークン）を入力してください');
+        return;
+      }
+      STATE.cfg = { url, token, showTrade };
+      localStorage.setItem(CFG_KEY, JSON.stringify(STATE.cfg));
+      applyUiPrefs();
+      closeModal('settingsModal');
+      const res = await callApi('dashboard', {}, '合言葉を認証してデータ取得中...');
+      if (res && res.ok) toast('接続に成功しました！');
+    }
+
+    function clearLocalCache() {
+      localStorage.removeItem(CACHE_KEY);
+      STATE.data = null;
+      toast('ローカルキャッシュを削除しました');
+      closeModal('settingsModal');
+      if (STATE.cfg.url && STATE.cfg.token) callApi('dashboard', {}, '再読み込み中...');
+    }
+
+    /* ---------- ポンポン監視銘柄追加モーダル ---------- */
+    function openWatchModal() {
+      STATE.watchQueue = [];
+      document.getElementById('watchCodeInput').value = '';
+      document.getElementById('watchMemo').value = '';
+      const rem = STATE.data ? STATE.data.watchRemaining : '-';
+      document.getElementById('modalWatchRemain').textContent = rem !== '-' ? `あと ${rem} 銘柄` : '未接続';
+      renderWatchChips();
+      openModal('watchModal');
+      setTimeout(() => document.getElementById('watchCodeInput').focus(), 200);
+    }
+
+    function queueWatchCodes() {
+      const input = document.getElementById('watchCodeInput');
+      const raw = input.value.trim().toUpperCase();
+      if (!raw) return;
+      const tokens = raw.split(/[\s,、/]+/).filter(Boolean);
+      let added = 0;
+      tokens.forEach(t => {
+        const clean = t.replace(/[^0-9A-Z]/g, '');
+        if (/^\d[0-9A-Z]{3}$/.test(clean) && !STATE.watchQueue.includes(clean)) {
+          STATE.watchQueue.push(clean);
+          added++;
+        }
+      });
+      if (added === 0) {
+        toast('東証4桁コードを入力してください（例: 6858, 130A）');
+      } else {
+        input.value = '';
+        renderWatchChips();
+      }
+      input.focus();
+    }
+
+    function removeWatchChip(code) {
+      STATE.watchQueue = STATE.watchQueue.filter(c => c !== code);
+      renderWatchChips();
+    }
+
+    function renderWatchChips() {
+      const pool = document.getElementById('watchChipPool');
+      if (STATE.watchQueue.length === 0) {
+        pool.innerHTML = '<span style="font-size:12px;color:#94a3b8;">追加待ちの銘柄がここに並びます（そのままコードを入れて登録ボタンでもOK）</span>';
+        return;
+      }
+      pool.innerHTML = STATE.watchQueue.map(c =>
+        `<span class="q-chip">${esc(c)} <button type="button" onclick="removeWatchChip('${esc(c)}')">×</button></span>`
+      ).join('');
+    }
+
+    async function submitWatchBatch() {
+      // 入力欄に打ちかけのコードがあれば自動でキューへ取り込む
+      if (document.getElementById('watchCodeInput').value.trim()) queueWatchCodes();
+      if (STATE.watchQueue.length === 0) {
+        toast('追加する4桁コードを入力してください');
+        return;
+      }
+      const stance = document.getElementById('watchStance').value;
+      const memo = document.getElementById('watchMemo').value.trim();
+      const fetchNow = document.getElementById('watchFetchNow').checked;
+      const items = STATE.watchQueue.map(code => ({ code, stance, memo }));
+
+      closeModal('watchModal');
+      const msg = fetchNow
+        ? `${items.length}銘柄を登録し、株価・需給・空売りを取得中...`
+        : `${items.length}銘柄を監視リストへ高速登録中...`;
+      const res = await callApi('addWatchBatch', { items, fetchNow }, msg);
+      if (res && res.ok) goTab('analysis');
+    }
+
+    async function removeWatch(code, name) {
+      if (!confirm(`${code} ${name} を監視リストから解除しますか？`)) return;
+      await callApi('removeWatch', { code }, `${code} を解除中...`);
+    }
+
+    /* ---------- その他アクション ---------- */
+    function runFullRefresh() {
+      callApi('refreshAll', {}, '全銘柄の株価・需給・機関空売りを更新中...\n(15〜30秒ほどかかります)');
+    }
+    function switchMode(mode) { callApi('switchMode', { mode }, `モードを「${mode}」へ切替中...`); }
+    function markRead(notifyId) { callApi('markRead', { notifyId }, notifyId === 'ALL' ? 'すべて既読にしています...' : ''); }
+    function triggerAlertTest() { callApi('triggerAlert', {}, 'シグナル判定＆通知送信中...'); }
+
+    async function submitTrade() {
+      const payload = {
+        date: document.getElementById('trDate').value,
+        side: document.getElementById('trSide').value,
+        code: document.getElementById('trCode').value.trim(),
+        account: document.getElementById('trAccount').value,
+        qty: document.getElementById('trQty').value,
+        price: document.getElementById('trPrice').value,
+        broker: document.getElementById('trBroker').value,
+        fee: document.getElementById('trFee').value,
+        memo: document.getElementById('trMemo').value.trim()
+      };
+      if (!payload.code || !payload.qty || payload.price === '') {
+        toast('銘柄コード・数量・単価を入力してください');
+        return;
+      }
+      closeModal('tradeModal');
+      await callApi('addTrade', { payload }, '取引を記録して移動平均を再計算中...');
+    }
+
+    function setHoldFilter(f) {
+      STATE.holdFilter = f;
+      document.getElementById('holdFilterActive').classList.toggle('active', f === 'active');
+      document.getElementById('holdFilterAll').classList.toggle('active', f === 'all');
+      renderHoldings();
+    }
+    function setAnalysisSort(s) {
+      STATE.analysisSort = s;
+      document.getElementById('sortSig').classList.toggle('active', s === 'signal');
+      document.getElementById('sortVol').classList.toggle('active', s === 'vol');
+      document.getElementById('sortCode').classList.toggle('active', s === 'code');
+      renderAnalysis();
+    }
+    function setRankMode(m) {
+      STATE.rankMode = m;
+      document.getElementById('rankUnreal').classList.toggle('active', m === 'unrealized');
+      document.getElementById('rankTotal').classList.toggle('active', m === 'total');
+      renderProfitRanking();
+    }
+
+    /* ---------- 描画ヘルパー ---------- */
+    function fmtYen(n, signed) {
+      const num = Math.round(Number(n) || 0);
+      const abs = Math.abs(num).toLocaleString('ja-JP');
+      if (signed) return (num > 0 ? '+¥' : (num < 0 ? '-¥' : '¥')) + abs;
+      return (num < 0 ? '-¥' : '¥') + abs;
+    }
+    function fmtPct(r) {
+      if (r === null || r === undefined || isNaN(r)) return '-';
+      return (Number(r) > 0 ? '+' : '') + (Number(r) * 100).toFixed(2) + '%';
+    }
+    function signCls(n) { return Number(n) > 0 ? 'pos' : (Number(n) < 0 ? 'neg' : ''); }
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function sigBadgeClass(sig) {
+      if (sig.includes('大商い失速')) return 'b-exit';
+      if (sig.includes('お祭り一服')) return 'b-cool';
+      if (sig.includes('過熱警戒')) return 'b-heat';
+      if (sig.includes('大本命')) return 'b-hot';
+      if (sig.includes('需給初動') || sig.includes('底値×割安') || sig.includes('初動立ち上がり')) return 'b-sd';
+      if (sig.includes('出来高初動')) return 'b-vol';
+      if (sig.includes('売られすぎ')) return 'b-low';
+      if (sig.includes('割安圏') || sig.includes('注目')) return 'b-val';
+      if (sig.includes('煮詰まり')) return 'b-wait';
+      return 'b-neu';
+    }
+
+    function renderAll() {
+      const d = STATE.data;
+      if (!d) return;
+
+      document.getElementById('lastUpdLabel').textContent = '最終更新: ' + (d.lastUpdated || '未更新');
+      if (d.sheetUrl) document.getElementById('sheetLinkBtn').href = d.sheetUrl;
+      document.getElementById('watchSlotBadge').textContent = `監視枠: ${d.analysis.length} / ${d.watchLimit || 25}`;
+
+      document.getElementById('kpiMarket').textContent = fmtYen(d.kpi.market, false);
+      const uEl = document.getElementById('kpiUnrealized');
+      uEl.textContent = fmtYen(d.kpi.unrealized, true);
+      uEl.className = 'vl ' + signCls(d.kpi.unrealized);
+      const rEl = document.getElementById('kpiRate');
+      rEl.textContent = fmtPct(d.kpi.rate);
+      rEl.className = 'hero-sub ' + signCls(d.kpi.rate);
+
+      const tEl = document.getElementById('kpiTotal');
+      tEl.textContent = fmtYen(d.kpi.total, true);
+      tEl.className = 'vl ' + signCls(d.kpi.total);
+      document.getElementById('kpiRealDiv').textContent =
+        `確定 ${fmtYen(d.kpi.realized, true)} / 配当 ${fmtYen(d.kpi.dividend, false)}`;
+
+      document.getElementById('homeModeBadge').textContent = d.analysisMode;
+      document.querySelectorAll('#modePills .pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.mode === d.analysisMode);
+      });
+
+      const badge = document.getElementById('unreadBadge');
+      if (d.unreadCount > 0) {
+        badge.textContent = d.unreadCount > 99 ? '99+' : d.unreadCount;
+        badge.style.display = 'flex';
+      } else {
+        badge.style.display = 'none';
+      }
+
+      renderHomeSignals();
+      renderHoldings();
+      renderChartsTab();
+      renderAnalysis();
+      renderNotifications();
+    }
+
+    function renderHomeSignals() {
+      const list = (STATE.data.analysis || [])
+        .filter(a => a.isExit || a.score >= 35 || (a.signal && !a.signal.includes('監視中')))
+        .sort((a, b) => (b.isExit ? 1 : 0) - (a.isExit ? 1 : 0) || b.score - a.score)
+        .slice(0, 6);
+      const el = document.getElementById('homeSignals');
+      el.innerHTML = list.length
+        ? list.map(a => renderAnalysisCardHtml(a, false)).join('')
+        : '<div class="card empty">現在、反応が出ている注目銘柄はありません。</div>';
+    }
+
+    function renderHoldings() {
+      const accs = (STATE.data.accounts || []).filter(a => a.cost > 0 || a.market > 0 || a.realized !== 0 || a.dividend > 0);
+      document.getElementById('accSummaryRow').innerHTML = accs.length
+        ? accs.map(a => `
+          <div class="acc-chip">
+            <div class="an">${esc(a.name)}</div>
+            <div class="av">${fmtYen(a.market, false)}</div>
+            <div class="ap ${signCls(a.unrealized)}">含み ${fmtYen(a.unrealized, true)} (${fmtPct(a.rate)})</div>
+            <div style="font-size:10px;color:#64748b;margin-top:2px;">確定 ${fmtYen(a.realized, true)}</div>
+          </div>`).join('')
+        : '<div class="empty">口座データなし</div>';
+
+      const list = (STATE.data.holdings || []).filter(h => STATE.holdFilter === 'all' ? true : h.holdQty > 0);
+      document.getElementById('holdingsList').innerHTML = list.length
+        ? list.map(h => {
+            const isClosed = h.holdQty <= 0;
+            return `
+            <div class="stock-card" style="${isClosed ? 'opacity:0.72;background:#f8fafc;' : ''}">
+              <div class="sc-head">
+                <div>
+                  <div><span class="sc-code">${esc(h.code)}</span><span class="badge b-neu">${esc(h.account)}</span></div>
+                  <div class="sc-name">${esc(h.name)}</div>
+                </div>
+                <div class="sc-price">
+                  <div class="p ${signCls(isClosed ? h.total : h.unrealized)}">${fmtYen(isClosed ? h.total : h.unrealized, true)}</div>
+                  <div class="chg ${signCls(h.rate)}">${isClosed ? '売却済(確定込)' : fmtPct(h.rate)}</div>
+                </div>
+              </div>
+              <div class="metrics-grid">
+                <div class="m-cell"><div class="k">保有株数</div><div class="v">${h.holdQty.toLocaleString()}株</div></div>
+                <div class="m-cell"><div class="k">平均取得単価</div><div class="v">${h.avgPrice !== null ? '¥' + h.avgPrice.toLocaleString(undefined,{maximumFractionDigits:2}) : '-'}</div></div>
+                <div class="m-cell"><div class="k">現在値</div><div class="v">${h.price !== null ? '¥' + h.price.toLocaleString(undefined,{maximumFractionDigits:2}) : '-'}</div></div>
+                <div class="m-cell"><div class="k">現在評価額</div><div class="v">${fmtYen(h.market, false)}</div></div>
+                <div class="m-cell"><div class="k">実現損益</div><div class="v ${signCls(h.realized)}">${fmtYen(h.realized, true)}</div></div>
+                <div class="m-cell"><div class="k">トータル損益</div><div class="v ${signCls(h.total)}">${fmtYen(h.total, true)}</div></div>
+              </div>
+            </div>`;
+          }).join('')
+        : '<div class="card empty">該当する保有銘柄がありません。</div>';
+    }
+
+    /* ---------- 📊 グラフタブ（4種のSVGチャート） ---------- */
+    function renderChartsTab() {
+      renderDualLineChart();
+      renderDonutChart();
+      renderProfitRanking();
+      renderAccountStack();
+    }
+
+    function renderDualLineChart() {
+      const logs = STATE.data.assetLogs || [];
+      const el = document.getElementById('dualLineChart');
+      if (logs.length < 2) {
+        document.getElementById('chartRangeLabel').textContent = logs.length === 1 ? logs[0].date : '';
+        el.innerHTML = '<div class="empty" style="padding:46px 0;">日次資産ログが2日分以上たまると評価額vs元本グラフが描かれます。</div>';
+        return;
+      }
+      document.getElementById('chartRangeLabel').textContent = `${logs[0].date} 〜 ${logs[logs.length - 1].date}`;
+
+      const W = 560, H = 135, padX = 10, padY = 14;
+      const allV = logs.flatMap(l => [l.market, l.cost]);
+      const minV = Math.min(...allV) * 0.98;
+      const maxV = Math.max(...allV) * 1.02;
+      const span = (maxV - minV) || 1;
+      const toPt = (val, i) => {
+        const x = padX + (i / (logs.length - 1)) * (W - padX * 2);
+        const y = H - padY - ((val - minV) / span) * (H - padY * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      };
+      const mPts = logs.map((l, i) => toPt(l.market, i));
+      const cPts = logs.map((l, i) => toPt(l.cost, i));
+      const areaPts = `${padX},${H - padY} ` + mPts.join(' ') + ` ${W - padX},${H - padY}`;
+      const latest = logs[logs.length - 1];
+      const lineCol = latest.market >= latest.cost ? '#16a34a' : '#2563eb';
+
+      el.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="132" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${lineCol}" stop-opacity="0.26"/>
+              <stop offset="100%" stop-color="${lineCol}" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPts}" fill="url(#areaGrad)"/>
+          <polyline points="${cPts.join(' ')}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"/>
+          <polyline points="${mPts.join(' ')}" fill="none" stroke="${lineCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-top:2px;">
+          <span><b style="color:${lineCol};">━</b> 評価額 ${fmtYen(latest.market,false)}</span>
+          <span><b style="color:#94a3b8;">┅</b> 元本 ${fmtYen(latest.cost,false)}</span>
+        </div>`;
+    }
+
+    function renderDonutChart() {
+      const active = (STATE.data.holdings || []).filter(h => h.holdQty > 0 && h.market > 0);
+      const box = document.getElementById('donutChartBox');
+      if (!active.length) {
+        box.innerHTML = '<div class="empty">保有中の評価額データがありません。</div>';
+        return;
+      }
+      // 同一銘柄が複数口座にある場合は合算
+      const byCode = {};
+      active.forEach(h => {
+        if (!byCode[h.code]) byCode[h.code] = { code: h.code, name: h.name, market: 0 };
+        byCode[h.code].market += h.market;
+      });
+      const sorted = Object.values(byCode).sort((a, b) => b.market - a.market);
+      const total = sorted.reduce((s, x) => s + x.market, 0);
+
+      const slices = sorted.slice(0, 6);
+      if (sorted.length > 6) {
+        slices.push({
+          code: '他',
+          name: `その他(${sorted.length - 6}銘柄)`,
+          market: sorted.slice(6).reduce((s, x) => s + x.market, 0)
+        });
+      }
+
+      const R = 54, C = 2 * Math.PI * R;
+      let offset = 0;
+      const circles = slices.map((s, idx) => {
+        const len = (s.market / total) * C;
+        const col = CHART_PALETTE[idx % CHART_PALETTE.length];
+        const seg = `<circle cx="74" cy="74" r="${R}" fill="none" stroke="${col}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 74 74)"/>`;
+        offset += len;
+        return seg;
+      }).join('');
+
+      const legend = slices.map((s, idx) => {
+        const pct = ((s.market / total) * 100).toFixed(1);
+        const col = CHART_PALETTE[idx % CHART_PALETTE.length];
+        return `
+        <div class="leg-row">
+          <span class="leg-dot" style="background:${col};"></span>
+          <span class="leg-name">${esc(s.name)}</span>
+          <span style="font-weight:800;white-space:nowrap;">${pct}%</span>
+        </div>`;
+      }).join('');
+
+      box.innerHTML = `
+      <div class="donut-layout">
+        <div class="donut-svg-box">
+          <svg viewBox="0 0 148 148" width="148" height="148">
+            <circle cx="74" cy="74" r="${R}" fill="none" stroke="#f1f5f9" stroke-width="22"/>
+            ${circles}
+          </svg>
+          <div class="donut-center">
+            <span style="font-size:10px;color:#64748b;font-weight:700;">保有銘柄</span>
+            <span style="font-size:16px;font-weight:900;color:#0f2544;">${sorted.length}社</span>
+          </div>
+        </div>
+        <div class="donut-legend">${legend}</div>
+      </div>`;
+    }
+
+    function renderProfitRanking() {
+      const box = document.getElementById('profitRankBox');
+      const key = STATE.rankMode;
+      const source = (STATE.data.holdings || []).filter(h => key === 'unrealized' ? h.holdQty > 0 : (h.unrealized !== 0 || h.realized !== 0 || h.dividend !== 0));
+      if (!source.length) {
+        box.innerHTML = '<div class="empty">損益データがありません。</div>';
+        return;
+      }
+      const list = [...source].sort((a, b) => b[key] - a[key]).slice(0, 10);
+      const maxAbs = Math.max(...list.map(x => Math.abs(x[key])), 1);
+
+      box.innerHTML = list.map(h => {
+        const val = h[key];
+        const w = Math.min(50, (Math.abs(val) / maxAbs) * 50);
+        const style = val >= 0
+          ? `left:50%;width:${w.toFixed(1)}%;background:#16a34a;`
+          : `left:${(50 - w).toFixed(1)}%;width:${w.toFixed(1)}%;background:#dc2626;`;
+        return `
+        <div class="bar-item">
+          <div class="bar-head">
+            <span>${esc(h.code)} ${esc(h.name)} <small style="color:#64748b;font-weight:600;">(${esc(h.account)})</small></span>
+            <span class="${signCls(val)}">${fmtYen(val, true)}</span>
+          </div>
+          <div class="bar-track"><div class="bar-zero"></div><div class="bar-fill" style="${style}"></div></div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderAccountStack() {
+      const box = document.getElementById('accountStackBox');
+      const accs = (STATE.data.accounts || []).filter(a => a.market > 0);
+      const total = accs.reduce((s, a) => s + a.market, 0);
+      if (!accs.length || total <= 0) {
+        box.innerHTML = '<div class="empty">口座別評価額データがありません。</div>';
+        return;
+      }
+      const cols = ['#2563eb', '#0ea5e9', '#0f766e', '#64748b'];
+      const segs = accs.map((a, i) =>
+        `<div class="stack-seg" style="width:${((a.market / total) * 100).toFixed(1)}%;background:${cols[i % cols.length]};"></div>`
+      ).join('');
+      const rows = accs.map((a, i) => `
+        <div class="leg-row" style="margin-top:6px;">
+          <span class="leg-dot" style="background:${cols[i % cols.length]};"></span>
+          <span class="leg-name">${esc(a.name)}</span>
+          <span style="font-weight:800;">${fmtYen(a.market, false)} (${((a.market / total) * 100).toFixed(1)}%)</span>
+        </div>`).join('');
+      box.innerHTML = `<div class="stack-bar">${segs}</div>${rows}`;
+    }
+
+    function renderAnalysis() {
+      const list = [...(STATE.data.analysis || [])];
+      if (STATE.analysisSort === 'signal') {
+        list.sort((a, b) => (b.isExit ? 1 : 0) - (a.isExit ? 1 : 0) || b.score - a.score);
+      } else if (STATE.analysisSort === 'vol') {
+        list.sort((a, b) => b.volRatioNum - a.volRatioNum);
+      } else {
+        list.sort((a, b) => a.code.localeCompare(b.code));
+      }
+      document.getElementById('analysisList').innerHTML = list.length
+        ? list.map(a => renderAnalysisCardHtml(a, true)).join('')
+        : '<div class="card empty">監視銘柄がありません。右下の「＋ 監視追加」から登録してください。</div>';
+    }
+
+    function renderAnalysisCardHtml(a, showDelete) {
+      const scoreCls = a.score >= 70 ? 'b-score-hi' : 'b-score';
+      const chgCls = a.changePct.startsWith('+') ? 'pos' : (a.changePct.startsWith('-') ? 'neg' : '');
+      return `
+      <div class="stock-card ${a.isExit ? 'exit-alert' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+          <div>
+            <span class="badge ${sigBadgeClass(a.signal)}">${esc(a.signal)}</span>
+            ${a.earlySign && a.earlySign !== 'ー' && !a.signal.includes(a.earlySign) ? `<span class="badge b-wait" style="margin-left:4px;">${esc(a.earlySign)}</span>` : ''}
+          </div>
+          <span class="badge ${scoreCls}">${a.score}点</span>
+        </div>
+        <div class="sc-head">
+          <div>
+            <span class="sc-code">${esc(a.code)}</span><span style="font-size:10px;color:#64748b;">[${esc(a.stance)}]</span>
+            <div class="sc-name">${esc(a.name)}</div>
+          </div>
+          <div class="sc-price">
+            <div class="p">¥${esc(a.priceDisp || '-')}</div>
+            <div class="chg ${chgCls}">前日比 ${esc(a.changePct)}</div>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="m-cell"><div class="k">採用BB</div><div class="v">${esc(a.bb)}</div></div>
+          <div class="m-cell"><div class="k">MFI / OBV</div><div class="v">${esc(a.mfi)} / ${esc(a.obv)}</div></div>
+          <div class="m-cell"><div class="k">出来高倍率</div><div class="v">${esc(a.volRatio)}</div></div>
+          <div class="m-cell"><div class="k">信用消化</div><div class="v">${esc(a.marginDays)}</div></div>
+          <div class="m-cell"><div class="k">買残前週比</div><div class="v">${esc(a.buyMarginChg)}</div></div>
+          <div class="m-cell"><div class="k">機関空売り</div><div class="v">${esc(a.instShort)}</div></div>
+        </div>
+        <div class="sc-foot">
+          <div>
+            <div><b>足型:</b> ${esc(a.candleDetail)}</div>
+            ${a.instNote && a.instNote !== '直近報告なし' ? `<div><b>機関動向(${esc(a.instPct)}):</b> ${esc(a.instNote)}</div>` : ''}
+            ${a.memo ? `<div><b>メモ:</b> ${esc(a.memo)}</div>` : ''}
+          </div>
+          ${showDelete ? `<button class="del-btn" onclick="removeWatch('${esc(a.code)}','${esc(a.name)}')">解除</button>` : ''}
+        </div>
+      </div>`;
+    }
+
+    function renderNotifications() {
+      const list = STATE.data.notifications || [];
+      document.getElementById('notifyList').innerHTML = list.length
+        ? list.map(n => {
+            const isExit = n.category.includes('出口') || n.title.includes('失速') || n.title.includes('警戒');
+            return `
+            <div class="nt-card ${n.isUnread ? 'unread' : ''} ${isExit ? 'nt-exit' : ''}" onclick="markRead('${esc(n.id)}')">
+              <div class="nt-meta">
+                <span><b>${esc(n.category)}</b> ／ ${esc(n.time)}</span>
+                <span class="badge ${n.isUnread ? 'b-vol' : 'b-neu'}">${esc(n.status)}</span>
+              </div>
+              <div class="nt-title">${esc(n.title)}</div>
+              <div class="nt-detail">${esc(n.detail)}</div>
+            </div>`;
+          }).join('')
+        : '<div class="card empty">通知履歴はまだありません。</div>';
+    }
+  </script>
+</body>
+</html>
