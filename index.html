@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f2544">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>投資ギア Mobile</title>
-  <link rel="icon" type="image/jpeg" href="icon.png">
+  <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="manifest" href="manifest.json">
   <style>
@@ -134,6 +134,29 @@
       border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700;
       cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
+
+    /* ★スター追跡機能 */
+    .star-btn {
+      background: #f8fafc; border: 1px solid #cbd5e1; color: #64748b;
+      border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 800;
+      cursor: pointer; line-height: 1.2; white-space: nowrap;
+    }
+    .star-btn.starred {
+      background: #fef9c3; border-color: #eab308; color: #a16207;
+    }
+    .stock-card.is-starred { border-color: #facc15; box-shadow: 0 2px 8px rgba(234, 179, 8, 0.14); }
+    .stock-card.exit-alert.is-starred { border-color: var(--red); }
+    .star-tracker {
+      margin-top: 8px; padding: 7px 9px; border-radius: 9px;
+      background: #fefce8; border: 1px solid #fde047;
+      font-size: 11px; color: #713f12; line-height: 1.5;
+    }
+    .star-tracker-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .star-pct { font-size: 13px; font-weight: 900; }
+    .star-pct.up { color: var(--green); }
+    .star-pct.dn { color: var(--red); }
 
     /* ピル＆口座チップ */
     .pill-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
@@ -407,6 +430,15 @@
         </div>
       </div>
 
+      <!-- ⭐ スター追跡中セクション（追跡銘柄があるときのみ表示） -->
+      <div id="homeStarsWrap" style="display:none;">
+        <div class="sec-title">
+          <span>⭐ スター追跡中（基準値からの推移）</span>
+          <small id="homeStarsCount"></small>
+        </div>
+        <div id="homeStarsList"></div>
+      </div>
+
       <div class="sec-title">
         <span>🔥 出口警戒 ＆ 注目シグナル</span>
         <small id="homeModeBadge"></small>
@@ -520,7 +552,9 @@
       </div>
 
       <div class="pill-row">
+        <button class="pill" id="filterStarOnly" onclick="toggleStarOnly()">★ 追跡中のみ (0)</button>
         <button class="pill active" id="sortSig" onclick="setAnalysisSort('signal')">警戒・スコア順</button>
+        <button class="pill" id="sortStarPct" onclick="setAnalysisSort('starPct')">★騰落率順</button>
         <button class="pill" id="sortVol" onclick="setAnalysisSort('vol')">出来高倍率順</button>
         <button class="pill" id="sortCode" onclick="setAnalysisSort('code')">コード順</button>
       </div>
@@ -696,12 +730,15 @@
   <script>
     const CFG_KEY   = 'toushi_gear_cfg_v2';
     const CACHE_KEY = 'toushi_gear_cache_v2';
+    const STAR_KEY  = 'toushi_gear_stars_v1';
     const CHART_PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#db2777', '#64748b'];
 
     const STATE = {
       cfg: { url: '', token: '', showTrade: false },
       data: null,
       hideAmounts: true, // ★起動時は常に金額・損益を隠す
+      stars: {},         // ★コード別の追跡スナップショット
+      starOnly: false,   // ★追跡中のみ絞り込みフラグ
       holdFilter: 'active',
       analysisSort: 'signal',
       rankMode: 'unrealized',
@@ -720,6 +757,8 @@
       try {
         const savedCfg = localStorage.getItem(CFG_KEY);
         if (savedCfg) STATE.cfg = Object.assign(STATE.cfg, JSON.parse(savedCfg));
+        const savedStars = localStorage.getItem(STAR_KEY);
+        if (savedStars) STATE.stars = JSON.parse(savedStars) || {};
         const cached = localStorage.getItem(CACHE_KEY);
         if (cached) {
           STATE.data = JSON.parse(cached);
@@ -921,7 +960,6 @@
     }
 
     async function submitWatchBatch() {
-      // 入力欄に打ちかけのコードがあれば自動でキューへ取り込む
       if (document.getElementById('watchCodeInput').value.trim()) queueWatchCodes();
       if (STATE.watchQueue.length === 0) {
         toast('追加する4桁コードを入力してください');
@@ -979,13 +1017,6 @@
       document.getElementById('holdFilterAll').classList.toggle('active', f === 'all');
       renderHoldings();
     }
-    function setAnalysisSort(s) {
-      STATE.analysisSort = s;
-      document.getElementById('sortSig').classList.toggle('active', s === 'signal');
-      document.getElementById('sortVol').classList.toggle('active', s === 'vol');
-      document.getElementById('sortCode').classList.toggle('active', s === 'code');
-      renderAnalysis();
-    }
     function setRankMode(m) {
       STATE.rankMode = m;
       document.getElementById('rankUnreal').classList.toggle('active', m === 'unrealized');
@@ -1030,6 +1061,8 @@
       const d = STATE.data;
       if (!d) return;
 
+      syncStarHighLow(d.analysis || []);
+
       document.getElementById('lastUpdLabel').textContent = '最終更新: ' + (d.lastUpdated || '未更新');
       if (d.sheetUrl) document.getElementById('sheetLinkBtn').href = d.sheetUrl;
       document.getElementById('watchSlotBadge').textContent = `監視枠: ${d.analysis.length} / ${d.watchLimit || 25}`;
@@ -1061,6 +1094,7 @@
         badge.style.display = 'none';
       }
 
+      renderHomeStars();
       renderHomeSignals();
       renderHoldings();
       renderChartsTab();
@@ -1191,7 +1225,6 @@
       const logs = filterByPeriod(STATE.data.assetLogs || [], l => l.isoDate || l.date);
       const trades = filterByPeriod((STATE.data.closedTrades || []).filter(t => !t.shortfall), t => t.isoDate);
 
-      // 自動モード：日次ログが2日未満なら「累計確定損益」を自動選択
       const mode = STATE.topChartMode === 'auto' ? (logs.length >= 2 ? 'asset' : 'pnl') : STATE.topChartMode;
       document.getElementById('topModePnl').classList.toggle('active', mode === 'pnl');
       document.getElementById('topModeAsset').classList.toggle('active', mode === 'asset');
@@ -1249,7 +1282,6 @@
         return;
       }
 
-      // モード：累計確定損益カーブ
       if (!trades.length) {
         el.innerHTML = '<div class="empty" style="padding:26px 0;">選択期間に決済（売却）履歴がありません。</div>';
         statsEl.innerHTML = '';
@@ -1316,7 +1348,7 @@
         const m = t.month || t.isoDate.slice(0, 7);
         if (!byMonth[m]) byMonth[m] = { month: m, win: 0, loss: 0, net: 0, count: 0 };
         if (t.pnl >= 0) byMonth[m].win += t.pnl;
-        else byMonth[m].loss += t.pnl; // 負の値
+        else byMonth[m].loss += t.pnl;
         byMonth[m].net += t.pnl;
         byMonth[m].count++;
       });
@@ -1332,7 +1364,7 @@
         const wH = (m.win / maxAbs) * maxBarH;
         const lH = (Math.abs(m.loss) / maxAbs) * maxBarH;
         const netY = midY - (m.net / maxAbs) * maxBarH;
-        const lbl = m.month.slice(2).replace('-', '/'); // 26/11
+        const lbl = m.month.slice(2).replace('-', '/');
         return `
           <g>
             ${m.win > 0 ? `<rect x="${cx - 11}" y="${(midY - wH).toFixed(1)}" width="22" height="${wH.toFixed(1)}" rx="3" fill="#22c55e" opacity="0.88"/>` : ''}
@@ -1395,7 +1427,6 @@
       const avgWinDays = winDaysArr.length ? Math.round(winDaysArr.reduce((a, b) => a + b, 0) / winDaysArr.length) : null;
       const avgLossDays = lossDaysArr.length ? Math.round(lossDaysArr.reduce((a, b) => a + b, 0) / lossDaysArr.length) : null;
 
-      // 自動診断メッセージ
       let diagCls = '', diagText = '';
       if (losses.length > 0 && rr < 0.8 && winRate >= 55) {
         diagCls = 'warn';
@@ -1491,7 +1522,6 @@
         box.innerHTML = '<div class="empty">保有中の評価額データがありません。</div>';
         return;
       }
-      // 同一銘柄が複数口座にある場合は合算
       const byCode = {};
       active.forEach(h => {
         if (!byCode[h.code]) byCode[h.code] = { code: h.code, name: h.name, market: 0 };
@@ -1595,10 +1625,138 @@
       box.innerHTML = `<div class="stack-bar">${segs}</div>${rows}`;
     }
 
+    /* ---------- ★スター追跡（スナップショット＆騰落率） ---------- */
+    function saveStars() {
+      try { localStorage.setItem(STAR_KEY, JSON.stringify(STATE.stars)); } catch (e) {}
+    }
+
+    function todayIsoStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function daysSince(isoDate) {
+      if (!isoDate) return 0;
+      const a = new Date(isoDate + 'T00:00:00');
+      const b = new Date(todayIsoStr() + 'T00:00:00');
+      if (isNaN(a.getTime()) || isNaN(b.getTime())) return 0;
+      return Math.max(0, Math.round((b - a) / 86400000));
+    }
+
+    function syncStarHighLow(analysisList) {
+      let changed = false;
+      (analysisList || []).forEach(a => {
+        const st = STATE.stars[a.code];
+        if (!st || a.price === null || !(a.price > 0)) return;
+        if (!st.basePrice || !(st.basePrice > 0)) {
+          st.basePrice = a.price;
+          st.maxPrice = a.price;
+          st.minPrice = a.price;
+          changed = true;
+        } else {
+          if (st.maxPrice === null || st.maxPrice === undefined || a.price > st.maxPrice) { st.maxPrice = a.price; changed = true; }
+          if (st.minPrice === null || st.minPrice === undefined || a.price < st.minPrice) { st.minPrice = a.price; changed = true; }
+        }
+      });
+      if (changed) saveStars();
+    }
+
+    function toggleStar(code) {
+      const a = (STATE.data && STATE.data.analysis || []).find(x => x.code === code);
+      if (STATE.stars[code]) {
+        const st = STATE.stars[code];
+        const msg = `${code} ${a ? a.name : ''} のスター追跡を解除しますか？\n（記録: ${st.date} / 基準 ¥${st.basePrice || '-'} / ${st.signal}）`;
+        if (!confirm(msg)) return;
+        delete STATE.stars[code];
+        saveStars();
+        toast(`${code} のスター追跡を解除しました`);
+      } else {
+        const p = (a && a.price > 0) ? a.price : null;
+        STATE.stars[code] = {
+          date: todayIsoStr(),
+          basePrice: p,
+          maxPrice: p,
+          minPrice: p,
+          signal: a ? a.signal : '手動',
+          score: a ? a.score : 0
+        };
+        saveStars();
+        toast(`⭐ ${code} を追跡開始（基準 ¥${p !== null ? p.toLocaleString() : '取得待'} / ${STATE.stars[code].signal}）`);
+      }
+      renderHomeStars();
+      renderHomeSignals();
+      renderAnalysis();
+    }
+
+    function calcStarPerf(a) {
+      const st = STATE.stars[a.code];
+      if (!st || !st.basePrice || a.price === null || !(a.price > 0)) return null;
+      const pct = ((a.price - st.basePrice) / st.basePrice) * 100;
+      const maxPct = st.maxPrice ? ((st.maxPrice - st.basePrice) / st.basePrice) * 100 : pct;
+      const minPct = st.minPrice ? ((st.minPrice - st.basePrice) / st.basePrice) * 100 : pct;
+      return { st, pct, maxPct, minPct, days: daysSince(st.date) };
+    }
+
+    function fmtPlainPct(v) {
+      return (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+    }
+
+    function toggleStarOnly() {
+      STATE.starOnly = !STATE.starOnly;
+      document.getElementById('filterStarOnly').classList.toggle('active', STATE.starOnly);
+      renderAnalysis();
+    }
+
+    function setAnalysisSort(s) {
+      STATE.analysisSort = s;
+      document.getElementById('sortSig').classList.toggle('active', s === 'signal');
+      document.getElementById('sortStarPct').classList.toggle('active', s === 'starPct');
+      document.getElementById('sortVol').classList.toggle('active', s === 'vol');
+      document.getElementById('sortCode').classList.toggle('active', s === 'code');
+      renderAnalysis();
+    }
+
+    function renderHomeStars() {
+      const wrap = document.getElementById('homeStarsWrap');
+      const listEl = document.getElementById('homeStarsList');
+      const countEl = document.getElementById('homeStarsCount');
+      const starred = (STATE.data.analysis || [])
+        .filter(a => Boolean(STATE.stars[a.code]))
+        .sort((a, b) => {
+          const pa = calcStarPerf(a), pb = calcStarPerf(b);
+          return (pb ? pb.pct : -9999) - (pa ? pa.pct : -9999);
+        });
+
+      const fBtn = document.getElementById('filterStarOnly');
+      if (fBtn) fBtn.textContent = `★ 追跡中のみ (${starred.length})`;
+
+      if (!starred.length) {
+        wrap.style.display = 'none';
+        return;
+      }
+      wrap.style.display = 'block';
+      countEl.textContent = `${starred.length}銘柄`;
+      listEl.innerHTML = starred.map(a => renderAnalysisCardHtml(a, false)).join('');
+    }
+
     function renderAnalysis() {
-      const list = [...(STATE.data.analysis || [])];
+      let list = [...(STATE.data.analysis || [])];
+      if (STATE.starOnly) {
+        list = list.filter(a => Boolean(STATE.stars[a.code]));
+      }
       if (STATE.analysisSort === 'signal') {
-        list.sort((a, b) => (b.isExit ? 1 : 0) - (a.isExit ? 1 : 0) || b.score - a.score);
+        list.sort((a, b) =>
+          (b.isExit ? 1 : 0) - (a.isExit ? 1 : 0) ||
+          (STATE.stars[b.code] ? 1 : 0) - (STATE.stars[a.code] ? 1 : 0) ||
+          b.score - a.score
+        );
+      } else if (STATE.analysisSort === 'starPct') {
+        list.sort((a, b) => {
+          const sa = STATE.stars[a.code] ? 1 : 0, sb = STATE.stars[b.code] ? 1 : 0;
+          if (sb !== sa) return sb - sa;
+          const pa = calcStarPerf(a), pb = calcStarPerf(b);
+          return (pb ? pb.pct : -9999) - (pa ? pa.pct : -9999);
+        });
       } else if (STATE.analysisSort === 'vol') {
         list.sort((a, b) => b.volRatioNum - a.volRatioNum);
       } else {
@@ -1606,20 +1764,49 @@
       }
       document.getElementById('analysisList').innerHTML = list.length
         ? list.map(a => renderAnalysisCardHtml(a, true)).join('')
-        : '<div class="card empty">監視銘柄がありません。右下の「＋ 監視追加」から登録してください。</div>';
+        : `<div class="card empty">${STATE.starOnly ? '★スター追跡中の銘柄がありません。カードの☆をタップすると基準価格を記録して追跡できます。' : '監視銘柄がありません。右下の「＋ 監視追加」から登録してください。'}</div>`;
     }
 
     function renderAnalysisCardHtml(a, showDelete) {
       const scoreCls = a.score >= 70 ? 'b-score-hi' : 'b-score';
       const chgCls = a.changePct.startsWith('+') ? 'pos' : (a.changePct.startsWith('-') ? 'neg' : '');
+      const st = STATE.stars[a.code];
+      const perf = calcStarPerf(a);
+
+      let starBannerHtml = '';
+      if (st) {
+        const md = st.date ? st.date.slice(5).replace('-', '/') : '-';
+        if (perf) {
+          const pCls = perf.pct > 0 ? 'up' : (perf.pct < 0 ? 'dn' : '');
+          starBannerHtml = `
+            <div class="star-tracker">
+              <div class="star-tracker-top">
+                <span>⭐ <b>${esc(md)}</b> [${esc(st.signal)}] ¥${st.basePrice.toLocaleString(undefined,{maximumFractionDigits:2})} →</span>
+                <span class="star-pct ${pCls}">${fmtPlainPct(perf.pct)}</span>
+              </div>
+              <div style="font-size:10px;color:#854d0e;margin-top:2px;">
+                経過 ${perf.days}日 ／ 追跡中レンジ：最高 <b>${fmtPlainPct(perf.maxPct)}</b> ・ 安値 <b>${fmtPlainPct(perf.minPct)}</b>
+              </div>
+            </div>`;
+        } else {
+          starBannerHtml = `
+            <div class="star-tracker">
+              ⭐ <b>${esc(md)}</b> [${esc(st.signal)}] 追跡中（次回株価更新時に基準価格を自動記録）
+            </div>`;
+        }
+      }
+
       return `
-      <div class="stock-card ${a.isExit ? 'exit-alert' : ''}">
+      <div class="stock-card ${a.isExit ? 'exit-alert' : ''} ${st ? 'is-starred' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
           <div>
             <span class="badge ${sigBadgeClass(a.signal)}">${esc(a.signal)}</span>
             ${a.earlySign && a.earlySign !== 'ー' && !a.signal.includes(a.earlySign) ? `<span class="badge b-wait" style="margin-left:4px;">${esc(a.earlySign)}</span>` : ''}
           </div>
-          <span class="badge ${scoreCls}">${a.score}点</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge ${scoreCls}">${a.score}点</span>
+            <button type="button" class="star-btn ${st ? 'starred' : ''}" onclick="toggleStar('${esc(a.code)}')">${st ? '★ 追跡中' : '☆ 追跡'}</button>
+          </div>
         </div>
         <div class="sc-head">
           <div>
@@ -1631,6 +1818,7 @@
             <div class="chg ${chgCls}">前日比 ${esc(a.changePct)}</div>
           </div>
         </div>
+        ${starBannerHtml}
         <div class="metrics-grid">
           <div class="m-cell"><div class="k">採用BB</div><div class="v">${esc(a.bb)}</div></div>
           <div class="m-cell"><div class="k">MFI / OBV</div><div class="v">${esc(a.mfi)} / ${esc(a.obv)}</div></div>
