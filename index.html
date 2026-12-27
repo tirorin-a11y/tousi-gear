@@ -380,6 +380,37 @@
     }
     .hl-row:last-child { border-bottom: none; padding-bottom: 0; }
     .scroll-chart-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  
+    /* 天井危険度メーター ＆ 目標価格ステージ */
+    .b-party { background: #7c3aed; color: #fff; }
+    .risk-box {
+      margin-top: 8px; padding: 7px 9px; border-radius: 9px;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+    }
+    .risk-box.r-mid  { background: #fefce8; border-color: #fde047; }
+    .risk-box.r-high { background: #fff7ed; border-color: #fb923c; }
+    .risk-box.r-crit { background: #fef2f2; border-color: #ef4444; }
+    .risk-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; margin-bottom: 4px; }
+    .risk-track { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .risk-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+
+    .stage-box {
+      margin-top: 7px; padding: 7px 9px; border-radius: 9px;
+      background: #eff6ff; border: 1px solid #bfdbfe;
+      font-size: 11px; color: #1e3a8a;
+    }
+    .stage-box.reached { background: #fef3c7; border-color: #f59e0b; color: #78350f; }
+    .stage-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .st-pill {
+      padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: #fff; border: 1px solid #93c5fd; color: #1d4ed8;
+    }
+    .st-pill.done { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .edit-stage-btn {
+      background: #fff; border: 1px solid #cbd5e1; color: #1e3a5f;
+      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -614,6 +645,7 @@
             <option value="全体連動">全体連動</option>
             <option value="日足固定">日足固定（グロース向）</option>
             <option value="週足固定">週足固定（大型向）</option>
+            <option value="バイオ急騰">バイオ急騰（天井メーター特化）</option>
           </select>
         </div>
         <div>
@@ -1045,6 +1077,8 @@
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
     function sigBadgeClass(sig) {
+      if (sig.includes('お祭り継続')) return 'b-party';
+      if (sig.includes('過熱監視')) return 'b-vol';
       if (sig.includes('大商い失速')) return 'b-exit';
       if (sig.includes('お祭り一服')) return 'b-cool';
       if (sig.includes('過熱警戒')) return 'b-heat';
@@ -1767,11 +1801,31 @@
         : `<div class="card empty">${STATE.starOnly ? '★スター追跡中の銘柄がありません。カードの☆をタップすると基準価格を記録して追跡できます。' : '監視銘柄がありません。右下の「＋ 監視追加」から登録してください。'}</div>`;
     }
 
+    async function editTargetStage(code) {
+      const a = (STATE.data && STATE.data.analysis || []).find(x => x.code === code);
+      if (!a) return;
+      const curTargets = a.targetStages || '';
+      const nextTargets = prompt(
+        `${code} ${a.name}\n目標株価をカンマ区切りで入力（例: 165,250,300）\n※空欄にすると解除`,
+        curTargets
+      );
+      if (nextTargets === null) return;
+      const isBioNow = String(a.stance || '').includes('バイオ');
+      const useBio = confirm(
+        `${code} の判定モードを「バイオ急騰（S高ホールド＋厳格天井判定）」にしますか？\n` +
+        `・OK = バイオ急騰\n・キャンセル = 通常（現在: ${a.stance}）`
+      );
+      const nextStance = useBio ? 'バイオ急騰' : (isBioNow ? '全体連動' : a.stance);
+      await callApi('updateTargetStage', { code, targetStages: nextTargets.trim(), stance: nextStance }, `${code} の目標ステージを保存中...`);
+    }
+
     function renderAnalysisCardHtml(a, showDelete) {
       const scoreCls = a.score >= 70 ? 'b-score-hi' : 'b-score';
       const chgCls = a.changePct.startsWith('+') ? 'pos' : (a.changePct.startsWith('-') ? 'neg' : '');
       const st = STATE.stars[a.code];
       const perf = calcStarPerf(a);
+      const risk = Number(a.ceilingRisk) || 0;
+      const isBio = String(a.stance || '').includes('バイオ');
 
       let starBannerHtml = '';
       if (st) {
@@ -1794,6 +1848,44 @@
               ⭐ <b>${esc(md)}</b> [${esc(st.signal)}] 追跡中（次回株価更新時に基準価格を自動記録）
             </div>`;
         }
+      }
+
+      // 天井危険度メーター（バイオ銘柄 または 危険度20%以上で表示）
+      let riskHtml = '';
+      if (isBio || risk >= 20) {
+        const rCls = risk >= 80 ? 'r-crit' : (risk >= 65 ? 'r-high' : (risk >= 40 ? 'r-mid' : ''));
+        const rCol = risk >= 80 ? '#dc2626' : (risk >= 65 ? '#ea580c' : (risk >= 40 ? '#ca8a04' : '#2563eb'));
+        const rText = risk >= 80 ? '🚨 緊急撤退レベル'
+          : (risk >= 65 ? '⚠️ 失速警戒（引け前注視）'
+          : (risk >= 40 ? (a.signal.includes('お祭り継続') ? '🔥 お祭り継続（上限ロック）' : '👀 過熱監視') : '🟢 平穏'));
+        riskHtml = `
+          <div class="risk-box ${rCls}">
+            <div class="risk-head">
+              <span>🌡️ 天井危険度：${rText}</span>
+              <span style="color:${rCol};font-size:12px;">${risk}%</span>
+            </div>
+            <div class="risk-track"><div class="risk-fill" style="width:${Math.min(100, risk)}%;background:${rCol};"></div></div>
+          </div>`;
+      }
+
+      // 目標価格ステージ表示
+      let stageHtml = '';
+      if (a.targetStages) {
+        const nums = a.targetStages.replace(/[、，\s／\/]+/g, ',').split(',')
+          .map(v => parseFloat(v.replace(/[^0-9.]/g, ''))).filter(n => !isNaN(n) && n > 0).sort((x, y) => x - y);
+        const hasReached = a.price > 0 && nums.some(t => a.price >= t);
+        const pills = nums.map(t => {
+          const done = a.price > 0 && a.price >= t;
+          return `<span class="st-pill ${done ? 'done' : ''}">${done ? '✓ ' : ''}¥${t.toLocaleString()}</span>`;
+        }).join('');
+        stageHtml = `
+          <div class="stage-box ${hasReached ? 'reached' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <b>🎯 目標ステージ</b>
+              <span style="font-weight:800;">${esc(a.stageStatus || '')}</span>
+            </div>
+            <div class="stage-pills">${pills}</div>
+          </div>`;
       }
 
       return `
@@ -1819,6 +1911,8 @@
           </div>
         </div>
         ${starBannerHtml}
+        ${riskHtml}
+        ${stageHtml}
         <div class="metrics-grid">
           <div class="m-cell"><div class="k">採用BB</div><div class="v">${esc(a.bb)}</div></div>
           <div class="m-cell"><div class="k">MFI / OBV</div><div class="v">${esc(a.mfi)} / ${esc(a.obv)}</div></div>
@@ -1833,7 +1927,10 @@
             ${a.instNote && a.instNote !== '直近報告なし' ? `<div><b>機関動向(${esc(a.instPct)}):</b> ${esc(a.instNote)}</div>` : ''}
             ${a.memo ? `<div><b>メモ:</b> ${esc(a.memo)}</div>` : ''}
           </div>
-          ${showDelete ? `<button class="del-btn" onclick="removeWatch('${esc(a.code)}','${esc(a.name)}')">解除</button>` : ''}
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button type="button" class="edit-stage-btn" onclick="editTargetStage('${esc(a.code)}')">🎯目標</button>
+            ${showDelete ? `<button class="del-btn" onclick="removeWatch('${esc(a.code)}','${esc(a.name)}')">解除</button>` : ''}
+          </div>
         </div>
       </div>`;
     }
