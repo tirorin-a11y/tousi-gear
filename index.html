@@ -380,7 +380,7 @@
     }
     .hl-row:last-child { border-bottom: none; padding-bottom: 0; }
     .scroll-chart-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  
+
     /* 天井危険度メーター ＆ 目標価格ステージ */
     .b-party { background: #7c3aed; color: #fff; }
     .risk-box {
@@ -411,6 +411,41 @@
       border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700;
       cursor: pointer; white-space: nowrap;
     }
+
+    /* シグナル点灯履歴（回数・連続点灯・直近推移） */
+    .hist-box {
+      margin-top: 7px; padding: 7px 9px; border-radius: 9px;
+      background: #f8fafc; border: 1px solid #e2e8f0; font-size: 11px;
+    }
+    .hist-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-weight: 800; color: #334155; margin-bottom: 5px;
+    }
+    .hist-streak {
+      background: #dc2626; color: #fff; padding: 1px 7px;
+      border-radius: 999px; font-size: 10px; font-weight: 800;
+    }
+    .hist-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .h-tag {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800;
+    }
+    .h-cnt {
+      background: rgba(15, 23, 42, 0.14); padding: 0 5px; border-radius: 999px; font-size: 10px;
+    }
+    .hist-trail {
+      margin-top: 5px; padding-top: 5px; border-top: 1px dashed #cbd5e1;
+      display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
+      font-size: 10px; color: #64748b;
+    }
+    .trail-dot {
+      padding: 1px 5px; border-radius: 5px; font-weight: 700; font-size: 10px;
+      background: #e2e8f0; color: #475569;
+    }
+    .trail-dot.hit { background: #dcfce7; color: #166534; }
+    .trail-dot.wait { background: #fef9c3; color: #854d0e; }
+    .trail-dot.exit { background: #fee2e2; color: #991b1b; }
+    .trail-dot.party { background: #ede9fe; color: #5b21b6; }
   </style>
 </head>
 <body>
@@ -582,13 +617,27 @@
         <button class="pill" data-mode="短期(日足軸)" onclick="switchMode(this.dataset.mode)">短期(日足)</button>
       </div>
 
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 2px 5px;">
+        <span style="font-size:11px;font-weight:800;color:var(--navy);">🕒 点灯履歴の集計期間</span>
+        <small id="histPeriodNote" style="font-size:10px;color:var(--muted);">直近10営業日</small>
+      </div>
+      <div class="period-bar" id="histPeriodBar" style="margin-bottom:8px;">
+        <button class="period-btn" data-d="5" onclick="setHistDays(5)">5日(1週)</button>
+        <button class="period-btn active" data-d="10" onclick="setHistDays(10)">10日(2週)</button>
+        <button class="period-btn" data-d="20" onclick="setHistDays(20)">20日(1ヶ月)</button>
+        <button class="period-btn" data-d="30" onclick="setHistDays(30)">30日</button>
+        <button class="period-btn" data-d="0" onclick="setHistDays(0)">全履歴</button>
+      </div>
+
       <div class="pill-row">
         <button class="pill" id="filterStarOnly" onclick="toggleStarOnly()">★ 追跡中のみ (0)</button>
         <button class="pill active" id="sortSig" onclick="setAnalysisSort('signal')">警戒・スコア順</button>
+        <button class="pill" id="sortHits" onclick="setAnalysisSort('hits')">🔥点灯回数順</button>
         <button class="pill" id="sortStarPct" onclick="setAnalysisSort('starPct')">★騰落率順</button>
         <button class="pill" id="sortVol" onclick="setAnalysisSort('vol')">出来高倍率順</button>
         <button class="pill" id="sortCode" onclick="setAnalysisSort('code')">コード順</button>
       </div>
+
       <div id="analysisList"></div>
     </section>
 
@@ -768,9 +817,10 @@
     const STATE = {
       cfg: { url: '', token: '', showTrade: false },
       data: null,
-      hideAmounts: true, // ★起動時は常に金額・損益を隠す
-      stars: {},         // ★コード別の追跡スナップショット
-      starOnly: false,   // ★追跡中のみ絞り込みフラグ
+      hideAmounts: true,
+      stars: {},
+      starOnly: false,
+      histDays: 10,     // ★点灯履歴の集計営業日数（0=全履歴）
       holdFilter: 'active',
       analysisSort: 'signal',
       rankMode: 'unrealized',
@@ -1077,6 +1127,7 @@
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
     function sigBadgeClass(sig) {
+      sig = String(sig || '');
       if (sig.includes('お祭り継続')) return 'b-party';
       if (sig.includes('過熱監視')) return 'b-vol';
       if (sig.includes('大商い失速')) return 'b-exit';
@@ -1741,9 +1792,142 @@
       renderAnalysis();
     }
 
+    /* ---------- 🕒 シグナル点灯履歴（期間切替・回数・連続点灯） ---------- */
+    function setHistDays(days) {
+      STATE.histDays = Number(days) || 0;
+      document.querySelectorAll('#histPeriodBar .period-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.d) === STATE.histDays);
+      });
+      const note = document.getElementById('histPeriodNote');
+      if (note) note.textContent = STATE.histDays > 0 ? `直近${STATE.histDays}営業日` : '全履歴（最大90日）';
+      if (!STATE.data) return;
+      renderHomeStars();
+      renderHomeSignals();
+      renderAnalysis();
+    }
+
+    function isActiveTag(tag) {
+      const s = String(tag || '');
+      return Boolean(s && s !== 'ー' && !s.includes('監視中'));
+    }
+
+    function shortTagLabel(tag) {
+      const s = String(tag || '');
+      if (!isActiveTag(s)) return 'ー';
+      if (s.includes('大商い失速')) return '失速';
+      if (s.includes('お祭り一服')) return '一服';
+      if (s.includes('お祭り継続')) return '継続';
+      if (s.includes('過熱監視')) return '過熱監';
+      if (s.includes('過熱警戒')) return '過熱';
+      if (s.includes('大本命')) return '大本命';
+      if (s.includes('需給初動')) return '需給';
+      if (s.includes('底値×割安')) return '底割安';
+      if (s.includes('出来高初動')) return '出来高';
+      if (s.includes('初動立ち上がり')) return '初動';
+      if (s.includes('売られすぎ')) return '売過';
+      if (s.includes('割安圏')) return '割安';
+      if (s.includes('煮詰まり')) return '煮詰';
+      if (s.includes('注目')) return '注目';
+      return s.slice(0, 4);
+    }
+
+    function trailDotClass(tag) {
+      const s = String(tag || '');
+      if (!isActiveTag(s)) return '';
+      if (s.includes('失速') || s.includes('一服') || s.includes('過熱警戒')) return 'exit';
+      if (s.includes('お祭り継続')) return 'party';
+      if (s.includes('煮詰') || s.includes('過熱監視')) return 'wait';
+      return 'hit';
+    }
+
+    function summarizeSignalHistory(code) {
+      const raw = (STATE.data && STATE.data.signalHistory && STATE.data.signalHistory[code]) || [];
+      if (!raw.length) return { totalDays: 0, activeDays: 0, counts: [], streak: 0, streakTag: '', trail: [] };
+
+      const slice = STATE.histDays > 0 ? raw.slice(-STATE.histDays) : raw;
+      const countMap = {};
+      let activeDays = 0;
+
+      const dayPrimary = slice.map(row => {
+        const rs = String(row.s || '');
+        const re = String(row.e || '');
+        const rx = String(row.x || '');
+        const primary = isActiveTag(rs) ? rs : (isActiveTag(rx) ? rx : (isActiveTag(re) ? re : 'ー'));
+
+        const daySet = new Set();
+        if (isActiveTag(rs)) daySet.add(rs);
+        if (isActiveTag(rx)) daySet.add(rx);
+        if (isActiveTag(re) && !rs.includes(re)) daySet.add(re);
+        if (daySet.size > 0) activeDays++;
+        daySet.forEach(tag => { countMap[tag] = (countMap[tag] || 0) + 1; });
+        return { date: row.d, tag: primary };
+      });
+
+      let streak = 0;
+      const latestTag = dayPrimary.length ? dayPrimary[dayPrimary.length - 1].tag : 'ー';
+      if (isActiveTag(latestTag)) {
+        for (let i = dayPrimary.length - 1; i >= 0; i--) {
+          if (dayPrimary[i].tag === latestTag) streak++;
+          else break;
+        }
+      }
+
+      const counts = Object.entries(countMap)
+        .map(([tag, count]) => ({ tag, count }))
+        .sort((a, b) => b.count - a.count);
+
+      return {
+        totalDays: slice.length,
+        activeDays,
+        counts,
+        streak,
+        streakTag: isActiveTag(latestTag) ? latestTag : '',
+        trail: dayPrimary.slice(-5)
+      };
+    }
+
+    function renderHistHtml(code) {
+      const h = summarizeSignalHistory(code);
+      if (!h.totalDays) return '';
+      const spanLbl = STATE.histDays > 0 ? `直近${h.totalDays}営業日` : `全${h.totalDays}営業日`;
+
+      if (!h.counts.length) {
+        return `
+          <div class="hist-box">
+            <div class="hist-head">
+              <span>🕒 点灯履歴（${spanLbl}）</span>
+              <span style="color:#94a3b8;font-weight:700;">点灯なし</span>
+            </div>
+          </div>`;
+      }
+
+      const tagBadges = h.counts.slice(0, 4).map(c =>
+        `<span class="h-tag ${sigBadgeClass(c.tag)}">${esc(c.tag)}<span class="h-cnt">×${c.count}</span></span>`
+      ).join('');
+
+      const streakHtml = h.streak >= 2
+        ? `<span class="hist-streak">🔥${esc(shortTagLabel(h.streakTag))} ${h.streak}日連続</span>`
+        : `<span style="color:#64748b;font-weight:700;">${h.activeDays}/${h.totalDays}日点灯</span>`;
+
+      const trailHtml = h.trail.map(t =>
+        `<span class="trail-dot ${trailDotClass(t.tag)}" title="${esc(t.date)} ${esc(t.tag)}">${esc(shortTagLabel(t.tag))}</span>`
+      ).join('<span>→</span>');
+
+      return `
+        <div class="hist-box">
+          <div class="hist-head">
+            <span>🕒 点灯回数（${spanLbl}）</span>
+            ${streakHtml}
+          </div>
+          <div class="hist-tags">${tagBadges}</div>
+          <div class="hist-trail"><span>直近5日:</span>${trailHtml}</div>
+        </div>`;
+    }
+
     function setAnalysisSort(s) {
       STATE.analysisSort = s;
       document.getElementById('sortSig').classList.toggle('active', s === 'signal');
+      document.getElementById('sortHits').classList.toggle('active', s === 'hits');
       document.getElementById('sortStarPct').classList.toggle('active', s === 'starPct');
       document.getElementById('sortVol').classList.toggle('active', s === 'vol');
       document.getElementById('sortCode').classList.toggle('active', s === 'code');
@@ -1784,6 +1968,11 @@
           (STATE.stars[b.code] ? 1 : 0) - (STATE.stars[a.code] ? 1 : 0) ||
           b.score - a.score
         );
+      } else if (STATE.analysisSort === 'hits') {
+        list.sort((a, b) => {
+          const ha = summarizeSignalHistory(a.code), hb = summarizeSignalHistory(b.code);
+          return (hb.activeDays - ha.activeDays) || (hb.streak - ha.streak) || (b.score - a.score);
+        });
       } else if (STATE.analysisSort === 'starPct') {
         list.sort((a, b) => {
           const sa = STATE.stars[a.code] ? 1 : 0, sb = STATE.stars[b.code] ? 1 : 0;
@@ -1913,6 +2102,7 @@
         ${starBannerHtml}
         ${riskHtml}
         ${stageHtml}
+        ${renderHistHtml(a.code)}
         <div class="metrics-grid">
           <div class="m-cell"><div class="k">採用BB</div><div class="v">${esc(a.bb)}</div></div>
           <div class="m-cell"><div class="k">MFI / OBV</div><div class="v">${esc(a.mfi)} / ${esc(a.obv)}</div></div>
